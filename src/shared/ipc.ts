@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import {
   CredentialsDeleteRequestSchema,
@@ -45,6 +46,8 @@ export const contract = {
   'credentials:set': { request: CredentialsSetRequestSchema, response: CredentialsStatusSchema },
   'credentials:delete': { request: CredentialsDeleteRequestSchema, response: CredentialsStatusSchema },
   'credentials:reset': { request: z.undefined(), response: CredentialsStatusSchema },
+  // Never fails because of the provider: `error` inside the result says what went wrong and the list still has a model.
+  'models:list': { request: ModelsListRequestSchema, response: ModelListSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -107,5 +110,9 @@ export interface SideglassApi {
     delete(provider: ProviderId): Promise<Result<CredentialsStatus>>;
     reset(): Promise<Result<CredentialsStatus>>;
     onChanged(listener: (status: CredentialsStatus) => void): () => void;
+  };
+  models: {
+    /** `refresh` skips a fresh cache and asks the provider, which also tells whether the key works. */
+    list(provider: ProviderId, refresh?: boolean): Promise<Result<ModelList>>;
   };
 }

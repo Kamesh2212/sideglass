@@ -2,6 +2,7 @@ import { _electron as electron, type ElectronApplication, type Page } from '@pla
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { closedPort } from '../helpers/ai-server';
 
 export async function makeUserData(): Promise<string> {
   return mkdtemp(path.join(tmpdir(), 'sideglass-e2e-'));
@@ -11,9 +12,25 @@ export async function removeUserData(dir: string): Promise<void> {
   await rm(dir, { recursive: true, force: true });
 }
 
-/** Launches the built app (unpackaged, no dev server) with its data in `userData`. */
-export async function launchApp(userData: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['.'], env: { ...process.env, SIDEGLASS_USER_DATA: userData } });
+/**
+ * Launches the built app (unpackaged, no dev server) with its data in `userData`.
+ *
+ * No test may ever reach a real AI provider, so the app is always pointed at a local address: `aiBaseUrl` (a test
+ * server from `tests/helpers/ai-server.ts`) or, by default, a port with nothing listening. Any OPENAI_* or
+ * ANTHROPIC_* variable of the machine is removed from what the app sees.
+ */
+export async function launchApp(
+  userData: string,
+  options: { aiBaseUrl?: string } = {},
+): Promise<{ app: ElectronApplication; page: Page }> {
+  const aiBaseUrl = options.aiBaseUrl ?? `http://127.0.0.1:${await closedPort()}`;
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !/^(OPENAI|ANTHROPIC)_/i.test(name)) env[name] = value;
+  }
+  env.SIDEGLASS_USER_DATA = userData;
+  env.SIDEGLASS_TEST_AI_BASE_URL = aiBaseUrl;
+  const app = await electron.launch({ args: ['.'], env });
   const page = await app.firstWindow();
   await page.waitForSelector('[data-testid="app-ready"]');
   return { app, page };

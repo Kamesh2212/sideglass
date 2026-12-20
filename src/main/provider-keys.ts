@@ -37,7 +37,13 @@ export interface ProviderKeys {
   getKey(provider: ProviderId): Promise<string>;
 }
 
-export function createProviderKeys(store: CredentialStore): ProviderKeys {
+export interface ProviderKeysOptions {
+  /** Called after a key was saved, deleted or reset, so anything cached for that key can be dropped. */
+  onKeyChanged?: (provider: ProviderId) => void;
+}
+
+export function createProviderKeys(store: CredentialStore, options: ProviderKeysOptions = {}): ProviderKeys {
+  const changed = (provider: ProviderId) => options.onKeyChanged?.(provider);
   async function status(): Promise<CredentialsStatus> {
     const storage = await store.storageState();
     const providers = {} as Record<ProviderId, ProviderKeyStatus>;
@@ -61,15 +67,27 @@ export function createProviderKeys(store: CredentialStore): ProviderKeys {
     async set(provider, key) {
       const checked = checkKeyFormat(provider, key);
       if (!checked.ok) throw new AppFailure('invalid_key_format', checked.message);
-      await store.setSecret(secretName(provider), checked.key);
+      try {
+        await store.setSecret(secretName(provider), checked.key);
+      } finally {
+        changed(provider);
+      }
       return status();
     },
     async delete(provider) {
-      await store.deleteSecret(secretName(provider));
+      try {
+        await store.deleteSecret(secretName(provider));
+      } finally {
+        changed(provider);
+      }
       return status();
     },
     async reset() {
-      await store.resetDamaged();
+      try {
+        await store.resetDamaged();
+      } finally {
+        for (const provider of PROVIDER_IDS) changed(provider);
+      }
       return status();
     },
     async getKey(provider) {

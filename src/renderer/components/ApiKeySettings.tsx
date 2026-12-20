@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ProviderKeyStatus } from '../../shared/credentials';
 import { PROVIDER_IDS, PROVIDER_NAMES, type ProviderId } from '../../shared/providers';
 import { useCredentialsStore } from '../stores/credentials-store';
@@ -14,6 +14,16 @@ function stateText(entry: ProviderKeyStatus): string {
   return 'Not set';
 }
 
+/** What the check of a saved key last said. `message` is the error's text when it failed. */
+type CheckState = { state: 'idle' } | { state: 'checking' } | { state: 'ok' } | { state: 'failed'; message: string };
+
+function checkText(check: CheckState): string {
+  if (check.state === 'checking') return 'Checking the key…';
+  if (check.state === 'ok') return 'Key works';
+  if (check.state === 'failed') return check.message;
+  return '';
+}
+
 function ProviderKeyRow({
   provider,
   entry,
@@ -25,17 +35,37 @@ function ProviderKeyRow({
 }) {
   const save = useCredentialsStore((s) => s.save);
   const remove = useCredentialsStore((s) => s.remove);
+  const checkKey = useCredentialsStore((s) => s.check);
   // The typed key exists only here. It is cleared after a save and disappears when this view is left.
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [check, setCheck] = useState<CheckState>({ state: 'idle' });
+  // Each change of the key, and leaving the view, makes an unfinished check out of date: its answer is dropped.
+  const checkId = useRef(0);
+  useEffect(
+    () => () => {
+      checkId.current += 1;
+    },
+    [],
+  );
   const name = PROVIDER_NAMES[provider];
   const hasKey = entry.state !== 'missing';
+
+  async function runCheck() {
+    const id = ++checkId.current;
+    setCheck({ state: 'checking' });
+    const message = await checkKey(provider);
+    if (id !== checkId.current) return;
+    setCheck(message === null ? { state: 'ok' } : { state: 'failed', message });
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy || disabled || text.trim() === '') return;
+    checkId.current += 1;
+    setCheck({ state: 'idle' });
     setBusy(true);
     const message = await save(provider, text);
     setBusy(false);
@@ -43,10 +73,14 @@ function ProviderKeyRow({
     else {
       setText('');
       setError(null);
+      // The key stays saved whatever the check says.
+      void runCheck();
     }
   }
 
   async function onDelete() {
+    checkId.current += 1;
+    setCheck({ state: 'idle' });
     setBusy(true);
     const message = await remove(provider);
     setBusy(false);
@@ -75,6 +109,13 @@ function ProviderKeyRow({
         onChange={(e) => setText(e.target.value)}
         className={`w-full rounded border border-neutral-400 bg-white px-2 py-1.5 text-sm dark:border-neutral-500 dark:bg-neutral-800 ${focus}`}
       />
+      <p
+        role="status"
+        data-testid={`key-check-${provider}`}
+        className={`text-sm ${check.state === 'failed' ? 'text-red-700 dark:text-red-400' : 'text-neutral-700 dark:text-neutral-300'}`}
+      >
+        {checkText(check)}
+      </p>
       {error && (
         <p role="alert" data-testid={`key-error-${provider}`} className="text-sm text-red-700 dark:text-red-400">
           {error}
@@ -106,6 +147,17 @@ function ProviderKeyRow({
           >
             {hasKey ? 'Replace' : 'Save'}
           </button>
+          {entry.state === 'set' && (
+            <button
+              type="button"
+              data-testid={`key-check-button-${provider}`}
+              className={secondary}
+              disabled={disabled || busy || check.state === 'checking'}
+              onClick={() => void runCheck()}
+            >
+              Check
+            </button>
+          )}
           {hasKey && (
             <button
               type="button"

@@ -19,4 +19,15 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT`);
     },
   },
+  {
+    version: 2,
+    name: 'model_cache',
+    up(db) {
+      db.exec(`CREATE TABLE model_cache (
+        provider TEXT PRIMARY KEY,
+        models TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL
+      ) STRICT`);
+    },
+  },
 ];

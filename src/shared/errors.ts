@@ -1,15 +1,29 @@
-export type ErrorCode =
-  | 'invalid_request'
-  | 'forbidden'
-  | 'storage_failed'
-  | 'internal'
-  | 'invalid_shortcut'
-  | 'shortcut_unavailable'
-  | 'capture_failed'
-  | 'encryption_unavailable'
-  | 'credentials_damaged'
-  | 'invalid_key_format'
-  | 'missing_key';
+export const ERROR_CODES = [
+  'invalid_request',
+  'forbidden',
+  'storage_failed',
+  'internal',
+  'invalid_shortcut',
+  'shortcut_unavailable',
+  'capture_failed',
+  'encryption_unavailable',
+  'credentials_damaged',
+  'invalid_key_format',
+  'missing_key',
+  // Provider errors (issue 06)
+  'invalid_key',
+  'access_denied',
+  'model_unavailable',
+  'quota',
+  'rate_limited',
+  'context_too_long',
+  'overloaded',
+  'timeout',
+  'network',
+  'cancelled',
+  'unknown',
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export interface AppError {
   code: ErrorCode;
