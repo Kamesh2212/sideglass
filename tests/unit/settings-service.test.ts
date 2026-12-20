@@ -157,6 +157,7 @@ describe('emitter', () => {
       'shortcut:status',
       'capture:status',
       'credentials:changed',
+      'history:changed',
     ]);
   });
 });

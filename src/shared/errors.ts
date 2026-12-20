@@ -10,6 +10,10 @@ export const ERROR_CODES = [
   'credentials_damaged',
   'invalid_key_format',
   'missing_key',
+  // Conversation storage (issue 07)
+  'history_locked',
+  'not_found',
+  'interrupted',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',
