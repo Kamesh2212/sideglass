@@ -1,6 +1,6 @@
 import type { ShortcutStatus } from '../shared/ipc';
 import { parseShortcut } from '../shared/shortcut';
-import { AppFailure } from './ipc/app-failure';
+import { AppFailure } from '../shared/errors';
 import type { SettingsService } from './settings-service';
 
 /** The part of Electron's `globalShortcut` we use. */

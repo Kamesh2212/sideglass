@@ -1,5 +1,4 @@
-import { fail, ok, type Result } from '../../shared/errors';
-import { AppFailure } from './app-failure';
+import { AppFailure, fail, ok, type Result } from '../../shared/errors';
 import type { Channel, Contract, Handlers } from '../../shared/ipc';
 
 /** The part of `ipcMain` we use; `E` is Electron's `IpcMainInvokeEvent`. */

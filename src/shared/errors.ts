@@ -5,7 +5,11 @@ export type ErrorCode =
   | 'internal'
   | 'invalid_shortcut'
   | 'shortcut_unavailable'
-  | 'capture_failed';
+  | 'capture_failed'
+  | 'encryption_unavailable'
+  | 'credentials_damaged'
+  | 'invalid_key_format'
+  | 'missing_key';
 
 export interface AppError {
   code: ErrorCode;
@@ -21,4 +25,14 @@ export function ok<T>(value: T): Result<T> {
 
 export function fail(code: ErrorCode, message: string, retryable = false): Result<never> {
   return { ok: false, error: { code, message, retryable } };
+}
+
+/** Throw this from a handler or service to return a chosen error. Any other exception becomes a generic `internal` error. */
+export class AppFailure extends Error {
+  readonly error: AppError;
+  constructor(code: ErrorCode, message: string, retryable = false) {
+    super(message);
+    this.name = 'AppFailure';
+    this.error = { code, message, retryable };
+  }
 }

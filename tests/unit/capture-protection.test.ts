@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureSupport, createCaptureProtection } from '../../src/main/capture-protection';
-import { AppFailure } from '../../src/main/ipc/app-failure';
+import { AppFailure } from '../../src/shared/errors';
 import type { CaptureStatus } from '../../src/shared/capture';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
 

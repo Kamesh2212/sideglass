@@ -1,6 +1,6 @@
 import type { Handlers } from '../../shared/ipc';
 import type { SettingsService } from '../settings-service';
-import { AppFailure } from './app-failure';
+import { AppFailure } from '../../shared/errors';
 
 export function createSettingsHandlers(settings: SettingsService): Pick<Handlers, 'settings:get' | 'settings:update'> {
   return {

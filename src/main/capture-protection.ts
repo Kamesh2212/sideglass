@@ -1,5 +1,5 @@
 import type { CaptureStatus, CaptureSupport, SelfTestResult } from '../shared/capture';
-import { AppFailure } from './ipc/app-failure';
+import { AppFailure } from '../shared/errors';
 import type { SettingsService } from './settings-service';
 
 /** The part of Electron's `BrowserWindow` we use. */
