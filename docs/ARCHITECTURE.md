@@ -158,7 +158,8 @@ type AIStreamEvent =
 - OpenAI adapter: Responses API, streaming, `store: false`. Anthropic adapter: Messages API, streaming.
 - Model names are not hard-coded in logic. Lists come from each provider's models endpoint, cached for 24 hours; one
   default per provider is a constant, checked against the official docs when the issue is built.
-- Errors are thrown as `AppError` with a code: `missing_key`, `invalid_key`, `rate_limited`, `quota`, `overloaded`,
+- Errors are thrown as `AppError` with a code: `missing_key`, `invalid_key`, `access_denied`, `model_unavailable`,
+  `rate_limited`, `quota`, `overloaded`,
   `context_too_long`, `network`, `timeout`, `cancelled`, `unknown`. Each has user text and a `retryable` flag.
 - SDK retries handle failures before the first token only. After text has arrived, the user decides to retry.
 - Endpoints are fixed to the official hosts. A test-only base URL is accepted only when the app is unpackaged.

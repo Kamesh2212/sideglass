@@ -2,10 +2,9 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 05 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
+- 06 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
 
 ## Queue (top = next)
-06 Provider layer: OpenAI and Anthropic
 07 Encrypted conversation storage
 08 Chat engine and chat interface (then milestone 2)
 09 Conversation management, export, clear data
@@ -17,7 +16,7 @@ Owned by the architect. Update after every change of state.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
   Tests do not press system-wide keys or click the tray.
 - Fill in `docs/capture-testing.md` with your meeting and recording apps.
-- Real API keys are needed for the final checks in issue 10.
+- Real API keys are needed for the final checks in issue 10. Enter them yourself in Settings, never in a chat.
 
 ## Review log
 (issue / round / verdict / why)
@@ -28,6 +27,8 @@ Owned by the architect. Update after every change of state.
   background, shortcut error wording, retry of an unregistered shortcut).
 - 04 / 1 / approved: architect rerun: 141 unit and 30 e2e tests pass, including the real self-test (visible when off,
   hidden when on). One small title bar fix goes into brief 05.
+- 05 / 1 / approved: architect rerun: 179 unit and 38 e2e tests pass. For issue 07: `getSecret` throws `missing_key` for a
+  secret that cannot be decrypted, so use `inspect` first and never overwrite an unreadable data key.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
@@ -35,6 +36,7 @@ Owned by the architect. Update after every change of state.
 - 2026-12-20 Issue 02 merged.
 - 2026-12-20 Issue 03 merged.
 - 2026-12-20 Issue 04 merged. **Milestone 1, the desktop shell, is complete** except for manual tests with real apps.
+- 2026-12-20 Issue 05 merged.
 
 ## Notes
 - The app starts a developer chat only right after a message from the user. On turns started by a report, use a

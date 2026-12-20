@@ -35,3 +35,8 @@ Made by Claude while the user was away; the user can overrule any of them. Detai
 - 2026-12-20 - Capture protection is off by default - it is an option the user turns on
 - 2026-12-20 - Normal taskbar button, name and process - capture exclusion is the only visibility feature
 - 2026-12-20 - Click-through, images, voice, themes and automatic updates come after V1 - scope
+- 2026-12-20 - Default models `claude-opus-5-5` and `gpt-6.2-sol` (the official docs call Sol the everyday model); the
+  user can pick any listed model - checked against the docs that day
+- 2026-12-20 - A refusal is shown as it is, with no automatic switch to another Claude model (Anthropic offers one) - the
+  reply should come from the model the user chose
+- 2026-12-20 - The AI SDKs must ignore `OPENAI_*` and `ANTHROPIC_*` environment variables - they could redirect a key
