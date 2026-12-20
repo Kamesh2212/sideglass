@@ -1,6 +1,11 @@
-import { app, BrowserWindow, protocol, session } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, session } from 'electron';
+import os from 'node:os';
 import path from 'node:path';
+import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
+import { createAppHandlers } from './ipc/app-handlers';
+import { registerHandlers } from './ipc/register';
+import { isTrustedFrame, originOf } from './ipc/sender';
 import { applySecurity } from './security';
 
 // Tests point this at a temporary folder so they never touch real data.
@@ -15,6 +20,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 applySecurity(app);
+
+const allowedOrigin = (devServerUrl && originOf(devServerUrl)) || APP_ORIGIN;
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -41,6 +48,21 @@ void app.whenReady().then(() => {
     const rendererRoot = path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}`);
     protocol.handle(APP_SCHEME, createAppProtocolHandler(rendererRoot));
   }
+  registerHandlers(
+    ipcMain,
+    contract,
+    createAppHandlers({
+      name: app.getName(),
+      version: app.getVersion(),
+      electronVersion: process.versions.electron,
+      osRelease: os.release(),
+    }),
+    (event) =>
+      isTrustedFrame(
+        { url: event.senderFrame?.url ?? null, isMainFrame: event.senderFrame?.parent === null },
+        allowedOrigin,
+      ),
+  );
   createWindow();
 });
 
