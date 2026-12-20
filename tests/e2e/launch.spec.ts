@@ -58,7 +58,7 @@ test('AC2: no Node in the page and no ipcRenderer exposed', async () => {
     bridge: Object.keys(window.sideglass),
     appKeys: Object.keys(window.sideglass.app),
   }));
-  expect(seen).toEqual({ require: 'undefined', process: 'undefined', bridge: ['app'], appKeys: ['info'] });
+  expect(seen).toEqual({ require: 'undefined', process: 'undefined', bridge: ['app', 'settings'], appKeys: ['info'] });
 });
 
 test('AC2: window.open and navigation do nothing', async () => {
