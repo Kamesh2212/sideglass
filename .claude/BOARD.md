@@ -2,7 +2,7 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 04 / subagent of the architect chat, own worktree / Standard (Sonnet) / round 0
+- 04 / sg-04 / local_6652b637-d752-4c76-bb7b-d8350f15e52c / Hard (Sonnet) / round 0
 
 ## Queue (top = next)
 05 Credential store and key settings
@@ -15,8 +15,6 @@ Owned by the architect. Update after every change of state.
 
 ## For the user
 - Review the "Model" decisions in DECISIONS.md.
-- Trust this repository in Claude Desktop (button in the SG-01 session). Until then developers run as subagents of the
-  architect chat. Do not let the old SG-01 session build: issue 01 is being done here.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
   Tests do not press system-wide keys or click the tray.
 - Real API keys and real meeting apps are needed for the final checks in issues 04 and 10.
@@ -36,6 +34,7 @@ Owned by the architect. Update after every change of state.
 - 2026-12-20 Issue 03 merged.
 
 ## Notes
+- The user trusted the repository on 2026-12-20, so developers get their own chats again (from issue 04). Ignore SG-01.
 - End e2e runs with `quitApp()` from `tests/e2e/helpers.ts`: closing the window only hides it.
 - `index.html` must stay in the project root: the Forge Vite plugin ignores `root` and would package no renderer.
 - `npm run test:e2e` packages first (about 35 s). A new worktree needs `npm ci`; if the Electron binary is missing, run
