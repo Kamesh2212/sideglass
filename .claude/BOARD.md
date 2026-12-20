@@ -3,6 +3,8 @@ Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
 - 08 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
+  **PAUSED by the user on 2026-12-20.** Do not resume until the user says so. Developer stopped part-way; its work is in
+  `.claude/worktrees/agent-a79fbac30f7a71ef1` (branch `worktree-agent-a79fbac30f7a71ef1`), possibly with uncommitted files.
 
 ## Queue (top = next)
 08b Chat interface (then milestone 2)
