@@ -2,7 +2,7 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 05, about to start
+- 05 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
 
 ## Queue (top = next)
 06 Provider layer: OpenAI and Anthropic
@@ -37,7 +37,8 @@ Owned by the architect. Update after every change of state.
 - 2026-12-20 Issue 04 merged. **Milestone 1, the desktop shell, is complete** except for manual tests with real apps.
 
 ## Notes
-- The user trusted the repository on 2026-12-20, so developers get their own chats again (from issue 04). Ignore SG-01.
+- The app starts a developer chat only right after a message from the user. On turns started by a report, use a
+  subagent with its own worktree instead. Ignore SG-01.
 - End e2e runs with `quitApp()` from `tests/e2e/helpers.ts`: closing the window only hides it.
 - `index.html` must stay in the project root: the Forge Vite plugin ignores `root` and would package no renderer.
 - `npm run test:e2e` packages first (about 35 s). A new worktree needs `npm ci`; if the Electron binary is missing, run
