@@ -12,6 +12,7 @@ interface FakeEvent {
 }
 
 const ORIGIN = 'app://sideglass';
+import { otherHandlerStubs } from './handler-stubs';
 const trusted = (e: FakeEvent) => isTrustedFrame(e, ORIGIN);
 const goodEvent: FakeEvent = { url: 'app://sideglass/', isMainFrame: true };
 
@@ -25,7 +26,7 @@ const settingsStubs: Pick<Handlers, 'settings:get' | 'settings:update'> = {
 function setup(handlers: Pick<Handlers, 'app:info'>) {
   const registered = new Map<string, (event: FakeEvent, ...args: unknown[]) => Promise<Result<unknown>>>();
   const ipc: IpcMainLike<FakeEvent> = { handle: (channel, listener) => void registered.set(channel, listener) };
-  registerHandlers(ipc, contract, { ...handlers, ...settingsStubs }, trusted);
+  registerHandlers(ipc, contract, { ...handlers, ...settingsStubs, ...otherHandlerStubs }, trusted);
   const call = (event: FakeEvent, ...args: unknown[]) => registered.get('app:info')!(event, ...args);
   return { call, registered };
 }

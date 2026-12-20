@@ -8,6 +8,7 @@ import type { SettingsRepository } from '../../src/services/storage/settings-rep
 import type { Result } from '../../src/shared/errors';
 import { contract, events, type Handlers } from '../../src/shared/ipc';
 import { DEFAULT_SETTINGS, type Settings, type SettingsPatch } from '../../src/shared/settings';
+import { otherHandlerStubs } from './handler-stubs';
 
 function memoryRepo(failWith?: Error): SettingsRepository {
   let state: Settings = { ...DEFAULT_SETTINGS };
@@ -72,6 +73,7 @@ describe('settings handlers and error conversion', () => {
     const ipc: IpcMainLike<object> = { handle: (c, l) => void registered.set(c, l) };
     const handlers = {
       ...createSettingsHandlers(service),
+      ...otherHandlerStubs,
       'app:info': () => ({ name: 'x', version: '1', electron: '1', windowsBuild: 1 }),
     } satisfies Handlers;
     registerHandlers(ipc, contract, handlers, () => true);
@@ -81,9 +83,9 @@ describe('settings handlers and error conversion', () => {
   it('get and update return the full settings', async () => {
     const call = setup(memoryRepo());
     expect(await call('settings:get')).toEqual({ ok: true, value: DEFAULT_SETTINGS });
-    expect(await call('settings:update', { captureProtection: true })).toEqual({
+    expect(await call('settings:update', { alwaysOnTop: false })).toEqual({
       ok: true,
-      value: { ...DEFAULT_SETTINGS, captureProtection: true },
+      value: { ...DEFAULT_SETTINGS, alwaysOnTop: false },
     });
   });
 
@@ -94,6 +96,8 @@ describe('settings handlers and error conversion', () => {
       { nope: 1 },
       { windowBounds: null },
       { windowBounds: { x: 1, y: 1, width: 1, height: 1 } },
+      { shortcut: 'Alt+Space' },
+      { captureProtection: true },
     ]) {
       expect(await call('settings:update', bad)).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
     }
@@ -112,6 +116,7 @@ describe('settings handlers and error conversion', () => {
     const base = createSettingsHandlers(createSettingsService(memoryRepo()));
     const make = (err: Error): Handlers => ({
       ...base,
+      ...otherHandlerStubs,
       'app:info': () => {
         throw err;
       },
@@ -145,7 +150,12 @@ describe('emitter', () => {
     ).not.toThrow();
   });
 
-  it('the events contract has settings:changed', () => {
-    expect(Object.keys(events)).toEqual(['settings:changed']);
+  it('the events contract', () => {
+    expect(Object.keys(events)).toEqual([
+      'settings:changed',
+      'window:shown',
+      'window:open-settings',
+      'shortcut:status',
+    ]);
   });
 });

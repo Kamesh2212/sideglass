@@ -1,0 +1,55 @@
+import { ShortcutControl } from '../components/ShortcutControl';
+import { useSettingsStore } from '../stores/settings-store';
+import { useViewStore } from '../stores/view-store';
+
+export function SettingsView() {
+  const settings = useSettingsStore((s) => s.settings);
+  const info = useSettingsStore((s) => s.info);
+  const setAlwaysOnTop = useSettingsStore((s) => s.setAlwaysOnTop);
+  const show = useViewStore((s) => s.show);
+  return (
+    <div data-testid="settings-view" className="space-y-5 p-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-lg font-semibold">Settings</h1>
+        <button
+          type="button"
+          onClick={() => show('home')}
+          className="rounded px-2 py-1 text-sm text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 dark:text-blue-300 dark:focus-visible:outline-blue-400"
+        >
+          Back
+        </button>
+      </div>
+
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="always-on-top"
+          className="mt-1 h-4 w-4 accent-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          checked={settings?.alwaysOnTop ?? false}
+          disabled={!settings}
+          onChange={(e) => void setAlwaysOnTop(e.target.checked)}
+        />
+        <span>
+          <span className="block text-sm font-medium">Always on top</span>
+          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+            Keep Sideglass above other windows.
+          </span>
+        </span>
+      </label>
+
+      <ShortcutControl />
+
+      {info && (
+        <dl data-testid="app-info" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          <dt className="text-neutral-600 dark:text-neutral-400">Version</dt>
+          <dd data-testid="info-version">{info.version}</dd>
+          <dt className="text-neutral-600 dark:text-neutral-400">Electron</dt>
+          <dd data-testid="info-electron">{info.electron}</dd>
+          <dt className="text-neutral-600 dark:text-neutral-400">Windows build</dt>
+          <dd data-testid="info-windows-build">{info.windowsBuild}</dd>
+        </dl>
+      )}
+    </div>
+  );
+}

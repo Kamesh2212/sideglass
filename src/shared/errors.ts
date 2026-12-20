@@ -1,4 +1,5 @@
-export type ErrorCode = 'invalid_request' | 'forbidden' | 'storage_failed' | 'internal';
+export type ErrorCode =
+  'invalid_request' | 'forbidden' | 'storage_failed' | 'internal' | 'invalid_shortcut' | 'shortcut_unavailable';
 
 export interface AppError {
   code: ErrorCode;

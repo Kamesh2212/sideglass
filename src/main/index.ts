@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, session } from 'electron';
+import { app, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, session, Tray } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -9,9 +9,14 @@ import { createEmitter } from './ipc/emit';
 import { registerHandlers } from './ipc/register';
 import { isTrustedFrame, originOf } from './ipc/sender';
 import { createSettingsHandlers } from './ipc/settings-handlers';
+import { createShortcutHandlers } from './ipc/shortcut-handlers';
+import { createWindowHandlers } from './ipc/window-handlers';
 import { applySecurity } from './security';
 import { createSettingsService } from './settings-service';
+import { createShortcutManager } from './shortcut-manager';
+import { createTray, PLACEHOLDER_ICON_DATA_URL, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
+import { createWindowManager, type WindowManager } from './window-manager';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
@@ -31,27 +36,20 @@ applySecurity(app);
 
 const allowedOrigin = (devServerUrl && originOf(devServerUrl)) || APP_ORIGIN;
 
-let mainWindow: BrowserWindow | null = null;
 let database: DatabaseSync | null = null;
+let windows: WindowManager | null = null;
+let tray: TrayHandle | null = null;
+/** A second launch can arrive before the window exists; it is shown as soon as it does. */
+let showWhenReady = false;
 
-function createWindow(): void {
-  const win = new BrowserWindow({
-    width: 420,
-    height: 640,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      sandbox: true,
-      webSecurity: true,
-      nodeIntegration: false,
-      webviewTag: false,
-    },
+// One running copy only. Taken before the database is opened, so a second copy never touches the data folder.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (windows?.getWindow()) windows.show();
+    else showWhenReady = true;
   });
-  mainWindow = win;
-  win.on('closed', () => {
-    if (mainWindow === win) mainWindow = null;
-  });
-  void win.loadURL(devServerUrl ?? `${APP_ORIGIN}/`);
 }
 
 function startupErrorText(error: unknown): string {
@@ -62,6 +60,7 @@ function startupErrorText(error: unknown): string {
 }
 
 void app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return;
   try {
     database = openDatabase(path.join(app.getPath('userData'), 'sideglass.db'));
   } catch (error) {
@@ -73,8 +72,24 @@ void app.whenReady().then(() => {
     // No logger yet: a bad stored value silently falls back to its default.
     createSettingsRepository(database, { now: Date.now, onInvalid: () => undefined }),
   );
-  const emit = createEmitter(() => mainWindow?.webContents);
+  const emit = createEmitter(() => windows?.getWindow()?.webContents);
   settings.onChange((next) => emit('settings:changed', next));
+
+  const shortcuts = createShortcutManager({
+    globalShortcut,
+    settings,
+    onToggle: () => windows?.toggle(),
+    onStatus: (status) => emit('shortcut:status', status),
+  });
+  windows = createWindowManager({
+    settings,
+    preloadPath: path.join(__dirname, 'preload.js'),
+    url: devServerUrl ?? `${APP_ORIGIN}/`,
+    emit,
+    // Hiding, losing focus or reloading ends any recording and re-registers the shortcut.
+    onLoseFocus: () => shortcuts.setRecording(false),
+  });
+  const manager = windows;
 
   if (devServerUrl) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -95,6 +110,8 @@ void app.whenReady().then(() => {
         osRelease: os.release(),
       }),
       ...createSettingsHandlers(settings),
+      ...createWindowHandlers({ hide: () => manager.hide(), minimise: () => manager.minimise() }),
+      ...createShortcutHandlers(shortcuts),
     },
     (event) =>
       isTrustedFrame(
@@ -102,12 +119,30 @@ void app.whenReady().then(() => {
         allowedOrigin,
       ),
   );
-  createWindow();
+  manager.create();
+  shortcuts.start();
+  tray = createTray(
+    { Tray, Menu, icon: nativeImage.createFromDataURL(PLACEHOLDER_ICON_DATA_URL) },
+    {
+      show: () => manager.show(),
+      openSettings: () => {
+        manager.show();
+        emit('window:open-settings', undefined);
+      },
+      quit: () => app.quit(),
+    },
+  );
+  if (showWhenReady) manager.show();
+  app.on('will-quit', () => shortcuts.stop());
 });
 
+app.on('before-quit', () => windows?.markQuitting());
+
 app.on('will-quit', () => {
+  tray?.destroy();
+  tray = null;
   database?.close();
   database = null;
 });
 
-app.on('window-all-closed', () => app.quit());
+// Closing the window only hides it; the tray keeps the app alive. Quit is in the tray menu.

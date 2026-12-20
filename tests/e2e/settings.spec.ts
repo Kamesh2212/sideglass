@@ -1,9 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { launchApp, makeUserData, removeUserData } from './helpers';
+import type { Settings } from '../../src/shared/settings';
+import { launchApp, makeUserData, quitApp, removeUserData } from './helpers';
 
 const DEFAULTS = { alwaysOnTop: true, shortcut: 'Control+Space', captureProtection: false, windowBounds: null };
+
+// The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.
+const strip = <T extends { ok: boolean; value?: unknown }>(r: T) =>
+  ({ ...r, value: { ...(r.value as object), windowBounds: null } }) as T;
 
 let userData: string;
 test.beforeAll(async () => {
@@ -20,7 +25,7 @@ test('AC4/AC5: settings over IPC, the changed event, validation, and a restart',
     expect(existsSync(path.join(userData, 'sideglass.db'))).toBe(true);
     expect(await app.evaluate(({ app: a }) => a.getPath('userData'))).toBe(userData);
 
-    expect(await page.evaluate(() => window.sideglass.settings.get())).toEqual({ ok: true, value: DEFAULTS });
+    expect(strip(await page.evaluate(() => window.sideglass.settings.get()))).toEqual({ ok: true, value: DEFAULTS });
 
     // The event is received once per change, and stops after unsubscribe.
     await page.evaluate(() => {
@@ -28,23 +33,23 @@ test('AC4/AC5: settings over IPC, the changed event, validation, and a restart',
       w.seen = [];
       w.off = window.sideglass.settings.onChanged((s) => w.seen.push(s));
     });
-    const updated = await page.evaluate(() => window.sideglass.settings.update({ shortcut: 'Alt+Space' }));
-    expect(updated).toEqual({ ok: true, value: { ...DEFAULTS, shortcut: 'Alt+Space' } });
+    const updated = await page.evaluate(() => window.sideglass.settings.update({ alwaysOnTop: false }));
+    expect(strip(updated)).toEqual({ ok: true, value: { ...DEFAULTS, alwaysOnTop: false } });
     await expect.poll(() => page.evaluate(() => (window as unknown as { seen: unknown[] }).seen.length)).toBe(1);
-    expect(await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen[0])).toEqual({
-      ...DEFAULTS,
-      shortcut: 'Alt+Space',
-    });
+    expect(
+      strip({ ok: true, value: await page.evaluate(() => (window as unknown as { seen: Settings[] }).seen[0]!) }).value,
+    ).toEqual({ ...DEFAULTS, alwaysOnTop: false });
 
     // Same value again: nothing really changed, so no event.
-    await page.evaluate(() => window.sideglass.settings.update({ shortcut: 'Alt+Space' }));
+    await page.evaluate(() => window.sideglass.settings.update({ alwaysOnTop: false }));
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen.length)).toBe(1);
 
     await page.evaluate(() => (window as unknown as { off: () => void }).off());
-    await page.evaluate(() => window.sideglass.settings.update({ alwaysOnTop: false }));
+    await page.evaluate(() => window.sideglass.settings.update({ alwaysOnTop: true }));
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen.length)).toBe(1);
+    await page.evaluate(() => window.sideglass.settings.update({ alwaysOnTop: false }));
 
     // Invalid updates and windowBounds (main process only) are refused, and nothing changes.
     const bad = await page.evaluate(async () => {
@@ -55,7 +60,8 @@ test('AC4/AC5: settings over IPC, the changed event, validation, and a restart',
         [
           {},
           { nope: 1 },
-          { shortcut: '' },
+          { shortcut: 'Alt+Space' },
+          { captureProtection: true },
           { alwaysOnTop: 'yes' },
           { windowBounds: null },
           { windowBounds: { x: 1, y: 1, width: 5, height: 5 } },
@@ -68,13 +74,14 @@ test('AC4/AC5: settings over IPC, the changed event, validation, and a restart',
     expect(await page.evaluate(() => Object.keys(window.sideglass.settings))).toEqual(['get', 'update', 'onChanged']);
 
     // Restart: the values survive.
-    await app.close();
+    await quitApp(app);
     ({ app, page } = await launchApp(userData));
-    expect(await page.evaluate(() => window.sideglass.settings.get())).toEqual({
+    // The window manager now saves the window's bounds too; this test is about the other settings.
+    expect(await page.evaluate(() => window.sideglass.settings.get())).toMatchObject({
       ok: true,
-      value: { ...DEFAULTS, shortcut: 'Alt+Space', alwaysOnTop: false },
+      value: { shortcut: 'Control+Space', captureProtection: false, alwaysOnTop: false },
     });
   } finally {
-    await app.close();
+    await quitApp(app);
   }
 });

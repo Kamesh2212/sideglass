@@ -1,43 +1,59 @@
-import { useEffect, useState } from 'react';
-import type { AppInfo } from '../../shared/ipc';
-
-type State = { status: 'loading' } | { status: 'ready'; info: AppInfo } | { status: 'error'; message: string };
+import { useEffect } from 'react';
+import { TitleBar } from '../components/TitleBar';
+import { useSettingsStore } from '../stores/settings-store';
+import { useViewStore } from '../stores/view-store';
+import { HomeView } from '../views/HomeView';
+import { SettingsView } from '../views/SettingsView';
 
 export function App() {
-  const [state, setState] = useState<State>({ status: 'loading' });
+  const view = useViewStore((s) => s.view);
+  const show = useViewStore((s) => s.show);
+  const ready = useSettingsStore((s) => s.ready);
+  const error = useSettingsStore((s) => s.error);
+  const shortcut = useSettingsStore((s) => s.shortcut);
+
+  useEffect(() => useSettingsStore.getState().init(), []);
 
   useEffect(() => {
-    let active = true;
-    void window.sideglass.app.info().then((result) => {
-      if (!active) return;
-      setState(
-        result.ok ? { status: 'ready', info: result.value } : { status: 'error', message: result.error.message },
-      );
+    const api = window.sideglass.window;
+    const stopShown = api.onShown(() => {
+      // Put the keyboard in the main control of the current view (issue 08: the chat input).
+      document.getElementById('main-control')?.focus();
     });
+    const stopSettings = api.onOpenSettings(() => show('settings'));
     return () => {
-      active = false;
+      stopShown();
+      stopSettings();
     };
-  }, []);
+  }, [show]);
 
   return (
-    <main className="min-h-screen bg-white p-6 text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
-      <h1 className="text-2xl font-semibold">{state.status === 'ready' ? state.info.name : 'Sideglass'}</h1>
-      {state.status === 'loading' && <p className="mt-4 text-neutral-500">Loading…</p>}
-      {state.status === 'error' && (
-        <p role="alert" className="mt-4 text-red-600 dark:text-red-400">
-          {state.message}
+    <div className="flex h-screen flex-col bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
+      <TitleBar />
+      {error && (
+        <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
+          {error}
         </p>
       )}
-      {state.status === 'ready' && (
-        <dl data-testid="app-info" className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-neutral-500">Version</dt>
-          <dd data-testid="info-version">{state.info.version}</dd>
-          <dt className="text-neutral-500">Electron</dt>
-          <dd data-testid="info-electron">{state.info.electron}</dd>
-          <dt className="text-neutral-500">Windows build</dt>
-          <dd data-testid="info-windows-build">{state.info.windowsBuild}</dd>
-        </dl>
+      {ready && shortcut && !shortcut.registered && (
+        <p
+          role="alert"
+          data-testid="shortcut-notice"
+          className="bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+        >
+          The shortcut {shortcut.accelerator} could not be registered because another program uses it. Choose another
+          one in Settings. The tray icon still works.
+        </p>
       )}
-    </main>
+      <main data-testid={ready ? 'app-ready' : 'app-loading'} className="min-h-0 flex-1 overflow-y-auto">
+        {!ready ? (
+          <p className="p-4 text-sm text-neutral-600 dark:text-neutral-400">Loading…</p>
+        ) : view === 'settings' ? (
+          <SettingsView />
+        ) : (
+          <HomeView />
+        )}
+      </main>
+    </div>
   );
 }

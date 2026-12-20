@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { quitApp } from './helpers';
 
 const pkg = JSON.parse(readFileSync(path.join(__dirname, '../../package.json'), 'utf8')) as { version: string };
 let userData: string;
@@ -21,11 +22,11 @@ test.beforeAll(async () => {
   page.on('console', (m) => m.type() === 'error' && consoleProblems.push(m.text()));
   page.on('pageerror', (e) => consoleProblems.push(e.message));
   await page.reload();
-  await page.waitForSelector('[data-testid="app-info"]');
+  await page.waitForSelector('[data-testid="app-ready"]');
 });
 
 test.afterAll(async () => {
-  await app.close();
+  await quitApp(app);
   await rm(userData, { recursive: true, force: true });
 });
 
@@ -58,7 +59,12 @@ test('AC2: no Node in the page and no ipcRenderer exposed', async () => {
     bridge: Object.keys(window.sideglass),
     appKeys: Object.keys(window.sideglass.app),
   }));
-  expect(seen).toEqual({ require: 'undefined', process: 'undefined', bridge: ['app', 'settings'], appKeys: ['info'] });
+  expect(seen).toEqual({
+    require: 'undefined',
+    process: 'undefined',
+    bridge: ['app', 'settings', 'window', 'shortcut'],
+    appKeys: ['info'],
+  });
 });
 
 test('AC2: window.open and navigation do nothing', async () => {
@@ -141,11 +147,12 @@ test('AC4: app:info works through window.sideglass', async () => {
     expect(result.value.electron).toMatch(/^45\./);
     expect(result.value.windowsBuild).toBeGreaterThan(0);
   }
+  await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByTestId('info-version')).toHaveText(pkg.version);
 });
 
 test('there are no console errors on a normal launch', async () => {
   await page.reload();
-  await page.waitForSelector('[data-testid="app-info"]');
+  await page.waitForSelector('[data-testid="app-ready"]');
   expect(consoleProblems).toEqual([]);
 });
