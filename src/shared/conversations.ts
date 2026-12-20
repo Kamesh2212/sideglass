@@ -10,6 +10,10 @@ export type MessageRole = z.infer<typeof MessageRoleSchema>;
 export const MessageStatusSchema = z.enum(['complete', 'streaming', 'stopped', 'failed']);
 export type MessageStatus = z.infer<typeof MessageStatusSchema>;
 
+export const STOP_REASONS = ['end', 'length', 'refusal', 'other'] as const;
+export const StopReasonSchema = z.enum(STOP_REASONS);
+export type StopReason = z.infer<typeof StopReasonSchema>;
+
 export const TitleSchema = z.string().max(MAX_TITLE_LENGTH);
 export const MessageTextSchema = z.string().max(MAX_TEXT_LENGTH);
 
@@ -37,6 +41,7 @@ export const MessageSchema = z.strictObject({
   provider: ProviderIdSchema.nullable(),
   model: z.string().nullable(),
   errorCode: z.enum(ERROR_CODES).nullable(),
+  stopReason: StopReasonSchema.nullable(),
   createdAt: z.number().int(),
 });
 export type Message = z.infer<typeof MessageSchema>;
@@ -61,5 +66,6 @@ export const MessagePatchSchema = z.strictObject({
   text: MessageTextSchema.optional(),
   status: MessageStatusSchema.optional(),
   errorCode: z.enum(ERROR_CODES).nullable().optional(),
+  stopReason: StopReasonSchema.nullable().optional(),
 });
 export type MessagePatch = z.infer<typeof MessagePatchSchema>;

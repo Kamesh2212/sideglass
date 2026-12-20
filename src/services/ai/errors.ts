@@ -1,43 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { AppFailure, type ErrorCode } from '../../shared/errors';
+import { errorText } from '../../shared/chat';
 import type { ProviderId } from '../../shared/providers';
-
-const SHORT_NAME: Record<ProviderId, string> = { openai: 'OpenAI', anthropic: 'Anthropic' };
 
 const RETRYABLE: ReadonlySet<ErrorCode> = new Set(['rate_limited', 'overloaded', 'timeout', 'network']);
 
-/** The text is fixed per code. It never contains the provider's own message, a request body, a header or a key. */
-function text(code: ErrorCode, provider: ProviderId): string {
-  const name = SHORT_NAME[provider];
-  switch (code) {
-    case 'invalid_key':
-      return `${name} did not accept the API key. Check the key in Settings.`;
-    case 'access_denied':
-      return `Your ${name} key does not have access to this. Check the key's permissions with ${name}.`;
-    case 'model_unavailable':
-      return `${name} does not offer this model to your account. Choose another model.`;
-    case 'quota':
-      return `Your ${name} account is out of credit or has reached its spending limit. Check your billing with ${name}.`;
-    case 'rate_limited':
-      return `${name} is limiting requests right now. Wait a moment and try again.`;
-    case 'context_too_long':
-      return 'The conversation is too long for this model. Start a new conversation or choose a model that takes more text.';
-    case 'overloaded':
-      return `${name} is busy or having problems. Try again in a moment.`;
-    case 'timeout':
-      return `${name} took too long to answer. Try again.`;
-    case 'network':
-      return `Could not reach ${name}. Check your internet connection and try again.`;
-    case 'cancelled':
-      return 'Stopped.';
-    default:
-      return `${name} returned an error that Sideglass does not recognise.`;
-  }
-}
-
 export function providerFailure(code: ErrorCode, provider: ProviderId): AppFailure {
-  return new AppFailure(code, text(code, provider), RETRYABLE.has(code));
+  return new AppFailure(code, errorText(code, provider), RETRYABLE.has(code));
 }
 
 /** What both mappers read from an SDK error. Plain data, so one decision function can serve both providers. */

@@ -14,6 +14,8 @@ export const ERROR_CODES = [
   'history_locked',
   'not_found',
   'interrupted',
+  // Chat engine (issue 08)
+  'busy',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',

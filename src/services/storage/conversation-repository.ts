@@ -8,6 +8,8 @@ import {
   type MessagePatch,
   type NewConversation,
   type NewMessage,
+  type StopReason,
+  STOP_REASONS,
 } from '../../shared/conversations';
 import { PROVIDER_IDS, type ProviderId } from '../../shared/providers';
 import { FieldCipherError, type FieldCipher, type FieldPlace } from './field-cipher';
@@ -41,6 +43,8 @@ export interface ConversationRepository {
     list(conversationId: string): Message[];
     remove(id: string): void;
   };
+  /** Runs several calls as one transaction: if any fails, none of them stays. Calls inside it may not be awaited. */
+  atomic<T>(work: () => T): T;
   /** Every `streaming` row becomes `failed` / `interrupted`. Needs no key. Returns how many rows changed. */
   failInterrupted(): number;
 }
@@ -67,6 +71,7 @@ interface MessageRow {
   provider: string | null;
   model: string | null;
   error_code: string | null;
+  stop_reason: string | null;
   created_at: number;
 }
 
@@ -74,6 +79,9 @@ const asProvider = (v: string | null): ProviderId | null =>
   v !== null && (PROVIDER_IDS as readonly string[]).includes(v) ? (v as ProviderId) : null;
 const asErrorCode = (v: string | null): ErrorCode | null =>
   v === null ? null : (ERROR_CODES as readonly string[]).includes(v) ? (v as ErrorCode) : 'unknown';
+
+const asStopReason = (v: string | null): StopReason | null =>
+  v === null ? null : (STOP_REASONS as readonly string[]).includes(v) ? (v as StopReason) : 'other';
 
 const titlePlace = (id: string): FieldPlace => ({ table: 'conversations', column: 'title', rowId: id });
 const contentPlace = (id: string, conversationId: string): FieldPlace => ({
@@ -87,12 +95,16 @@ export function createConversationRepository(options: ConversationRepositoryOpti
   const { db, now, newId } = options;
 
   /** One transaction. Any failure that is not already an `AppFailure` becomes a fixed `storage_failed`. */
+  let depth = 0;
   function transaction<T>(work: () => T): T {
+    // Inside `atomic` the outer transaction already covers this one: a failure anywhere rolls back everything.
+    if (depth > 0) return work();
     try {
       db.exec('BEGIN IMMEDIATE');
     } catch {
       throw new AppFailure('storage_failed', STORAGE, true);
     }
+    depth = 1;
     try {
       const result = work();
       db.exec('COMMIT');
@@ -105,6 +117,8 @@ export function createConversationRepository(options: ConversationRepositoryOpti
       }
       if (error instanceof AppFailure) throw error;
       throw new AppFailure('storage_failed', STORAGE, true);
+    } finally {
+      depth = 0;
     }
   }
 
@@ -154,6 +168,7 @@ export function createConversationRepository(options: ConversationRepositoryOpti
       provider: asProvider(row.provider),
       model: row.model,
       errorCode: asErrorCode(row.error_code),
+      stopReason: asStopReason(row.stop_reason),
       createdAt: row.created_at,
     };
   }
@@ -271,6 +286,10 @@ export function createConversationRepository(options: ConversationRepositoryOpti
           sets.push('error_code = ?');
           values.push(patch.errorCode);
         }
+        if (patch.stopReason !== undefined) {
+          sets.push('stop_reason = ?');
+          values.push(patch.stopReason);
+        }
         if (sets.length > 0) {
           db.prepare(`UPDATE messages SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
           db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').run(now(), row.conversation_id);
@@ -300,6 +319,7 @@ export function createConversationRepository(options: ConversationRepositoryOpti
   return {
     conversations,
     messages,
+    atomic: transaction,
     failInterrupted: () =>
       transaction(() =>
         Number(

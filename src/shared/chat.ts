@@ -1,0 +1,99 @@
+import { z } from 'zod';
+import type { ErrorCode } from './errors';
+import { ProviderIdSchema, type ProviderId } from './providers';
+
+export const MAX_CHAT_TEXT_LENGTH = 200_000;
+export const MAX_ID_LENGTH = 64;
+export const MAX_MODEL_ID_LENGTH = 200;
+
+/** What the user can do about a stored error. `none` means nothing useful: the text says it all. */
+export type ErrorAction = 'retry' | 'settings' | 'model' | 'new_chat' | 'none';
+
+const ACTIONS: Partial<Record<ErrorCode, ErrorAction>> = {
+  rate_limited: 'retry',
+  overloaded: 'retry',
+  timeout: 'retry',
+  network: 'retry',
+  interrupted: 'retry',
+  storage_failed: 'retry',
+  unknown: 'retry',
+  missing_key: 'settings',
+  invalid_key: 'settings',
+  access_denied: 'settings',
+  quota: 'settings',
+  model_unavailable: 'model',
+  context_too_long: 'new_chat',
+};
+
+export function errorAction(code: ErrorCode): ErrorAction {
+  return ACTIONS[code] ?? 'none';
+}
+
+const PROVIDER_SHORT_NAME: Record<ProviderId, string> = { openai: 'OpenAI', anthropic: 'Anthropic' };
+
+/**
+ * The user text for an error code. Fixed per code: it never contains a provider's own message, a request body, a
+ * header or a key. After a restart only the code (and the message's provider) is known, so this works from those.
+ */
+export function errorText(code: ErrorCode, provider: ProviderId | null): string {
+  const name = provider ? PROVIDER_SHORT_NAME[provider] : 'the AI provider';
+  const Name = provider ? name : 'The AI provider';
+  switch (code) {
+    case 'invalid_key':
+      return `${Name} did not accept the API key. Check the key in Settings.`;
+    case 'missing_key':
+      return `There is no API key for ${name} yet. Add one in Settings.`;
+    case 'access_denied':
+      return `Your ${provider ? name : 'AI provider'} key does not have access to this. Check the key's permissions with ${name}.`;
+    case 'model_unavailable':
+      return `${Name} does not offer this model to your account. Choose another model.`;
+    case 'quota':
+      return `Your ${provider ? name : 'AI provider'} account is out of credit or has reached its spending limit. Check your billing with ${name}.`;
+    case 'rate_limited':
+      return `${Name} is limiting requests right now. Wait a moment and try again.`;
+    case 'context_too_long':
+      return 'The conversation is too long for this model. Start a new conversation or choose a model that takes more text.';
+    case 'overloaded':
+      return `${Name} is busy or having problems. Try again in a moment.`;
+    case 'timeout':
+      return `${Name} took too long to answer. Try again.`;
+    case 'network':
+      return `Could not reach ${name}. Check your internet connection and try again.`;
+    case 'cancelled':
+      return 'Stopped.';
+    case 'busy':
+      return 'This conversation is already waiting for a reply.';
+    case 'interrupted':
+      return 'The reply was interrupted because Sideglass closed. Try again.';
+    case 'storage_failed':
+      return 'The reply could not be saved. Try again.';
+    case 'history_locked':
+      return 'Saved conversations are locked. Open Settings to unlock or clear the history.';
+    case 'not_found':
+      return 'That conversation or message does not exist.';
+    case 'invalid_request':
+      return 'The request is not valid.';
+    default:
+      return `${Name} returned an error that Sideglass does not recognise.`;
+  }
+}
+
+const IdSchema = z.string().min(1).max(MAX_ID_LENGTH);
+const ModelIdSchema = z.string().min(1).max(MAX_MODEL_ID_LENGTH);
+
+export const ChatSendRequestSchema = z.strictObject({
+  conversationId: IdSchema.nullable(),
+  provider: ProviderIdSchema,
+  model: ModelIdSchema,
+  text: z.string().max(MAX_CHAT_TEXT_LENGTH * 2),
+});
+export type ChatSendRequest = z.infer<typeof ChatSendRequestSchema>;
+
+export const ChatStopRequestSchema = z.strictObject({ conversationId: IdSchema });
+export const ChatRetryRequestSchema = z.strictObject({
+  conversationId: IdSchema,
+  provider: ProviderIdSchema,
+  model: ModelIdSchema,
+});
+export type ChatRetryRequest = z.infer<typeof ChatRetryRequestSchema>;
+export const ConversationsGetRequestSchema = z.strictObject({ id: IdSchema });

@@ -331,3 +331,40 @@ describe('repository behaviour', () => {
     }
   });
 });
+
+describe('stop reason and atomic (issue 08)', () => {
+  it('stores a stop reason; a new message has none; an unknown stored value reads as other', () => {
+    const c = newConversation();
+    const m = say(c.id, 'reply', 'assistant', 'streaming');
+    expect(m.stopReason).toBeNull();
+    expect(repo.messages.update(m.id, { status: 'complete', stopReason: 'length' }).stopReason).toBe('length');
+    expect(repo.messages.update(m.id, { text: 'more' }).stopReason).toBe('length');
+    db.prepare('UPDATE messages SET stop_reason = ? WHERE id = ?').run('from-the-future', m.id);
+    expect(repo.messages.list(c.id)[0]?.stopReason).toBe('other');
+    expect(repo.messages.update(m.id, { stopReason: null }).stopReason).toBeNull();
+  });
+
+  it('atomic keeps everything on success and nothing on a failure, also when nested', () => {
+    const c = newConversation();
+    const before = count('messages');
+    const result = repo.atomic(() => {
+      say(c.id, 'a');
+      repo.atomic(() => say(c.id, 'b')); // nested: joins the outer transaction
+      return 'done';
+    });
+    expect(result).toBe('done');
+    expect(count('messages')).toBe(before + 2);
+    expect(() =>
+      repo.atomic(() => {
+        say(c.id, 'c');
+        repo.conversations.create({ title: 'x', provider: null, model: null });
+        repo.messages.update('missing', { text: 'x' });
+      }),
+    ).toThrow();
+    expect(count('messages')).toBe(before + 2);
+    expect(count('conversations')).toBe(1);
+    // and the next transaction works normally
+    say(c.id, 'd');
+    expect(count('messages')).toBe(before + 3);
+  });
+});
