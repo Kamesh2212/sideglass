@@ -53,6 +53,9 @@ const api: SideglassApi = {
     reset: () => invoke('credentials:reset', undefined),
     onChanged: (listener) => subscribe('credentials:changed', listener),
   },
+  models: {
+    list: (provider, refresh) => invoke('models:list', { provider, ...(refresh === undefined ? {} : { refresh }) }),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

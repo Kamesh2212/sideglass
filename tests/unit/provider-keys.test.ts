@@ -119,3 +119,30 @@ describe('checkKeyFormat', () => {
     expect(JSON.stringify(failure)).not.toContain('MARKER');
   });
 });
+
+describe('onKeyChanged (issue 06, AC4)', () => {
+  const changes = () => {
+    const seen: string[] = [];
+    const keys = createProviderKeys(
+      createCredentialStore({ filePath: path.join(dir, 'credentials.json'), cipher, now: Date.now }),
+      { onKeyChanged: (provider) => void seen.push(provider) },
+    );
+    return { keys, seen };
+  };
+
+  it('fires for the provider whose key was saved or deleted, and for both on reset', async () => {
+    const { keys, seen } = changes();
+    await keys.set('openai', OPENAI);
+    await keys.set('anthropic', ANTHROPIC);
+    await keys.delete('openai');
+    fs.writeFileSync(path.join(dir, 'credentials.json'), '{ not json');
+    await keys.reset();
+    expect(seen).toEqual(['openai', 'anthropic', 'openai', 'openai', 'anthropic']);
+  });
+
+  it('does not fire when the key text is refused', async () => {
+    const { keys, seen } = changes();
+    await expect(keys.set('openai', 'short')).rejects.toBeInstanceOf(AppFailure);
+    expect(seen).toEqual([]);
+  });
+});

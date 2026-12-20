@@ -22,6 +22,7 @@ import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { createCredentialHandlers } from './ipc/credential-handlers';
+import { createModelHandlers } from './ipc/model-handlers';
 import { createEmitter } from './ipc/emit';
 import { registerHandlers } from './ipc/register';
 import { isTrustedFrame, originOf } from './ipc/sender';
@@ -36,8 +37,13 @@ import { createSafeStorageCipher } from './safe-storage-cipher';
 import { createTray, PLACEHOLDER_ICON_DATA_URL, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
+import { createAnthropicProvider } from '../services/ai/anthropic-provider';
+import { resolveEndpoints } from '../services/ai/endpoints';
+import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
+import { createOpenAIProvider } from '../services/ai/openai-provider';
 import { createCredentialStore } from '../services/credentials/credential-store';
 import { DatabaseError, openDatabase } from '../services/storage/database';
+import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
 // Before anything can read them: the AI SDKs honour OPENAI_* and ANTHROPIC_* (address, headers, log level).
@@ -96,14 +102,32 @@ void app.whenReady().then(() => {
     createSettingsRepository(database, { now: Date.now, onInvalid: () => undefined }),
   );
   const emit = createEmitter(() => windows?.getWindow()?.webContents);
-  // `providerKeys.getKey` is for the AI code of issue 06 in this process; no handler may expose it.
-  const providerKeys = createProviderKeys(
-    createCredentialStore({
-      filePath: path.join(app.getPath('userData'), 'credentials.json'),
-      cipher: createSafeStorageCipher(safeStorage),
-      now: Date.now,
+  // Filled in below; a key saved before then (impossible: no handler exists yet) would have nothing to clear.
+  let models: ModelCatalog | null = null;
+  // Issue 07 needs the credential store too, so it has its own variable.
+  const credentialStore = createCredentialStore({
+    filePath: path.join(app.getPath('userData'), 'credentials.json'),
+    cipher: createSafeStorageCipher(safeStorage),
+    now: Date.now,
+  });
+  // `providerKeys.getKey` is for the AI code in this process; no handler may expose it.
+  const providerKeys = createProviderKeys(credentialStore, {
+    onKeyChanged: (provider) => models?.invalidate(provider),
+  });
+  const endpoints = resolveEndpoints({ isPackaged: app.isPackaged, env: process.env });
+  const aiProviders = {
+    openai: createOpenAIProvider({ getKey: () => providerKeys.getKey('openai'), endpoint: endpoints.openai }),
+    anthropic: createAnthropicProvider({
+      getKey: () => providerKeys.getKey('anthropic'),
+      endpoint: endpoints.anthropic,
     }),
-  );
+  };
+  models = createModelCatalog({
+    providers: aiProviders,
+    cache: createModelCacheRepository(database),
+    now: Date.now,
+  });
+  const modelCatalog = models;
   settings.onChange((next) => emit('settings:changed', next));
 
   const shortcuts = createShortcutManager({
@@ -154,6 +178,7 @@ void app.whenReady().then(() => {
       ...createShortcutHandlers(shortcuts),
       ...createCaptureHandlers(capture),
       ...createCredentialHandlers(providerKeys, (status) => emit('credentials:changed', status)),
+      ...createModelHandlers(modelCatalog),
     },
     (event) =>
       isTrustedFrame(

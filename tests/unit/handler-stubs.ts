@@ -22,6 +22,7 @@ export const otherHandlerStubs: Pick<
   | 'credentials:set'
   | 'credentials:delete'
   | 'credentials:reset'
+  | 'models:list'
 > = {
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
@@ -35,4 +36,12 @@ export const otherHandlerStubs: Pick<
   'credentials:set': () => credentialsStatus,
   'credentials:delete': () => credentialsStatus,
   'credentials:reset': () => credentialsStatus,
+  'models:list': ({ provider }) => ({
+    provider,
+    models: [],
+    defaultModel: '',
+    source: 'default',
+    fetchedAt: null,
+    error: null,
+  }),
 };
