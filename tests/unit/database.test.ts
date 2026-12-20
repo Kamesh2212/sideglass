@@ -27,10 +27,10 @@ const M2 = m(2, 'CREATE TABLE b (id INTEGER)');
 const M3 = m(3, 'CREATE TABLE c (id INTEGER)');
 
 describe('openDatabase: migrations (AC1)', () => {
-  it('creates a fresh file at the newest version with the real settings table', () => {
+  it('creates a fresh file at the newest version with the real tables', () => {
     const db = openDatabase(file);
-    expect(version(db)).toBe(1);
-    expect(tables(db)).toContain('settings');
+    expect(version(db)).toBe(2);
+    expect(tables(db)).toEqual(expect.arrayContaining(['settings', 'model_cache']));
     expect((db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode).toBe('wal');
     expect((db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys).toBe(1);
     db.close();
