@@ -10,6 +10,8 @@ export interface WindowManagerOptions {
   preloadPath: string;
   url: string;
   emit: Emit;
+  /** Called right after the window is created, before it is loaded or shown (capture protection is applied then). */
+  onCreated: (window: BrowserWindow) => void;
   /** Called when the window is hidden, loses focus or reloads (the shortcut manager re-registers then). */
   onLoseFocus: () => void;
 }
@@ -125,6 +127,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       });
       applyExactBounds(created, bounds);
       win = created;
+      options.onCreated(created);
       applyAlwaysOnTop(settings.get().alwaysOnTop);
 
       created.once('ready-to-show', () => show());

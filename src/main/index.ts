@@ -4,7 +4,9 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
-import { createAppHandlers } from './ipc/app-handlers';
+import { createCaptureProtection } from './capture-protection';
+import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
+import { createCaptureHandlers } from './ipc/capture-handlers';
 import { createEmitter } from './ipc/emit';
 import { registerHandlers } from './ipc/register';
 import { isTrustedFrame, originOf } from './ipc/sender';
@@ -81,11 +83,17 @@ void app.whenReady().then(() => {
     onToggle: () => windows?.toggle(),
     onStatus: (status) => emit('shortcut:status', status),
   });
+  const capture = createCaptureProtection({
+    settings,
+    windowsBuild: parseWindowsBuild(os.release()),
+    onStatus: (status) => emit('capture:status', status),
+  });
   windows = createWindowManager({
     settings,
     preloadPath: path.join(__dirname, 'preload.js'),
     url: devServerUrl ?? `${APP_ORIGIN}/`,
     emit,
+    onCreated: (window) => capture.attach(window),
     // Hiding, losing focus or reloading ends any recording and re-registers the shortcut.
     onLoseFocus: () => shortcuts.setRecording(false),
   });
@@ -112,6 +120,7 @@ void app.whenReady().then(() => {
       ...createSettingsHandlers(settings),
       ...createWindowHandlers({ hide: () => manager.hide(), minimise: () => manager.minimise() }),
       ...createShortcutHandlers(shortcuts),
+      ...createCaptureHandlers(capture),
     },
     (event) =>
       isTrustedFrame(
