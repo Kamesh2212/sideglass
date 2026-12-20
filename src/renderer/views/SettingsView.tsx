@@ -1,3 +1,4 @@
+import { CaptureSettings } from '../components/CaptureSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
@@ -39,6 +40,8 @@ export function SettingsView() {
       </label>
 
       <ShortcutControl />
+
+      <CaptureSettings />
 
       {info && (
         <dl data-testid="app-info" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">

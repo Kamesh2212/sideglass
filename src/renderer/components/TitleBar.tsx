@@ -1,4 +1,5 @@
 import { useViewStore } from '../stores/view-store';
+import { CaptureChip } from './CaptureChip';
 import { GearIcon, HideIcon, MinimiseIcon } from './icons';
 
 const button =
@@ -12,9 +13,12 @@ export function TitleBar() {
   return (
     <header
       data-testid="titlebar"
-      className="titlebar flex h-10 shrink-0 items-center justify-between border-b border-neutral-200 bg-neutral-50 pr-1 pl-3 select-none dark:border-neutral-700 dark:bg-neutral-800"
+      className="titlebar flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-neutral-200 bg-neutral-50 pr-1 pl-3 select-none dark:border-neutral-700 dark:bg-neutral-800"
     >
       <span className="text-sm font-semibold">Sideglass</span>
+      <div className="ml-auto">
+        <CaptureChip />
+      </div>
       <div className="flex items-center gap-0.5">
         <button
           type="button"
