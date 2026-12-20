@@ -2,7 +2,7 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 01, about to start
+- 01 / sg-01 / local_146da9d8-95f1-4b05-bf1b-27b2f167ad27 / Standard (Sonnet medium) / round 0
 
 ## Queue (top = next)
 02 Database foundation and settings store
