@@ -2,10 +2,9 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 01 / subagent of the architect chat, own worktree / Standard (Sonnet) / round 0
+- 02 / subagent of the architect chat, own worktree / Standard (Sonnet) / round 0
 
 ## Queue (top = next)
-02 Database foundation and settings store
 03 Floating window, tray and global shortcut
 04 Capture protection, status and self-test (then milestone 1)
 05 Credential store and key settings
@@ -24,6 +23,13 @@ Owned by the architect. Update after every change of state.
 
 ## Review log
 (issue / round / verdict / why)
+- 01 / 1 / approved: diff matches the brief; architect rerun: 35 unit and 9 e2e tests pass.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
+- 2026-12-20 Issue 01 merged.
+
+## Notes
+- `index.html` must stay in the project root: the Forge Vite plugin ignores `root` and would package no renderer.
+- `npm run test:e2e` packages first (about 35 s). A new worktree needs `npm ci`; if the Electron binary is missing, run
+  `node node_modules/electron/install.js`.

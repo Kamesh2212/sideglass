@@ -8,7 +8,7 @@ Read `.claude/DECISIONS.md` first (from a worktree, use the live copy in
 the `librarian` agent. Design: `docs/ARCHITECTURE.md` (open only the sections you need). Product plan:
 `docs/architecture-plan.md`. Issues: `.claude/issues/`. Commit locally only; never push.
 
-## Map (planned; no code exists yet)
+## Map
 - Main process (window, shortcuts, capture protection, IPC): `src/main/`, entry `index.ts`
 - Preload bridge: `src/preload/index.ts`
 - React interface: `src/renderer/`
@@ -16,7 +16,7 @@ the `librarian` agent. Design: `docs/ARCHITECTURE.md` (open only the sections yo
 - Shared types: `src/shared/`
 
 ## Checks
-- From issue 01: `npm run check` (types, lint, format, unit tests), `npm run test:e2e`, `npm run package`
+- `npm run check` (types, lint, format, unit tests), `npm run test:e2e`, `npm run package`
 
 ## Memory
 MemPalace wing: `sideglass`. Save one short drawer per lasting decision.
