@@ -15,6 +15,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
+import { removeAiEnvironment } from './ai-env';
 import { createCaptureProtection } from './capture-protection';
 import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
@@ -38,6 +39,9 @@ import { createWindowManager, type WindowManager } from './window-manager';
 import { createCredentialStore } from '../services/credentials/credential-store';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { createSettingsRepository } from '../services/storage/settings-repository';
+
+// Before anything can read them: the AI SDKs honour OPENAI_* and ANTHROPIC_* (address, headers, log level).
+removeAiEnvironment(process.env);
 
 // Tests point this at a temporary folder so they never touch real data. Ignored when packaged.
 const userDataOverride = resolveUserDataOverride({ isPackaged: app.isPackaged, env: process.env });
