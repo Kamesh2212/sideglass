@@ -75,7 +75,8 @@ derive their types from it, so a mismatch fails the build.
 
 - Request and response: `ipcRenderer.invoke`. Handlers return `{ ok: true, value } | { ok: false, error: AppError }`.
   They never throw across IPC, because Electron would turn the error into an opaque string.
-- Events from main: `chat:event`, `window:state`, `capture:status`, `settings:changed`.
+- Events from main: `chat:event`, `window:shown`, `window:open-settings`, `shortcut:status`, `capture:status`,
+  `settings:changed`. Settings that can fail to apply (shortcut, capture) have their own channel.
 - `register.ts` checks, for every call: the sender is our window's main frame, its origin is `app://sideglass` (or the
   dev server when unpackaged), and the payload passes its schema.
 - Preload exposes named functions only, never `ipcRenderer` or a generic `send(channel)`.
@@ -83,7 +84,8 @@ derive their types from it, so a mismatch fails the build.
 | Area | Channels |
 |---|---|
 | settings | `settings:get`, `settings:update` |
-| window | `window:hide`, `window:minimise`, `window:set-always-on-top` |
+| window | `window:hide`, `window:minimise` (always on top goes through `settings:update`) |
+| shortcut | `shortcut:get-status`, `shortcut:change`, `shortcut:set-recording` |
 | capture | `capture:get-status`, `capture:set-enabled`, `capture:self-test` |
 | credentials | `credentials:status`, `credentials:set`, `credentials:delete` (there is no read) |
 | models | `models:list` |
