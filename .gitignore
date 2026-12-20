@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+.vite/
+coverage/
+test-results/
+playwright-report/
+*.log
+.env
+.env.*
+*.db
+*.sqlite
+.claude/settings.local.json
+.claude/worktrees/
+.claude/backup-*/
