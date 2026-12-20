@@ -87,7 +87,7 @@ derive their types from it, so a mismatch fails the build.
 | window | `window:hide`, `window:minimise` (always on top goes through `settings:update`) |
 | shortcut | `shortcut:get-status`, `shortcut:change`, `shortcut:set-recording` |
 | capture | `capture:get-status`, `capture:set-enabled`, `capture:self-test` |
-| credentials | `credentials:status`, `credentials:set`, `credentials:delete` (there is no read) |
+| credentials | `credentials:status`, `credentials:set`, `credentials:delete`, `credentials:reset` (there is no read) |
 | models | `models:list` |
 | chat | `chat:send`, `chat:stop`, `chat:retry` |
 | conversations | `conversations:list`, `:get`, `:rename`, `:delete`, `:delete-all`, `:export` |

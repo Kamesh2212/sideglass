@@ -2,10 +2,9 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 04 / sg-04 / local_6652b637-d752-4c76-bb7b-d8350f15e52c / Hard (Sonnet) / round 0
+- 05, about to start
 
 ## Queue (top = next)
-05 Credential store and key settings
 06 Provider layer: OpenAI and Anthropic
 07 Encrypted conversation storage
 08 Chat engine and chat interface (then milestone 2)
@@ -17,7 +16,8 @@ Owned by the architect. Update after every change of state.
 - Review the "Model" decisions in DECISIONS.md.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
   Tests do not press system-wide keys or click the tray.
-- Real API keys and real meeting apps are needed for the final checks in issues 04 and 10.
+- Fill in `docs/capture-testing.md` with your meeting and recording apps.
+- Real API keys are needed for the final checks in issue 10.
 
 ## Review log
 (issue / round / verdict / why)
@@ -26,12 +26,15 @@ Owned by the architect. Update after every change of state.
   it in issue 10.
 - 03 / 1 / approved: architect rerun: 115 unit and 26 e2e tests pass. Three small fixes go into brief 04 (dark
   background, shortcut error wording, retry of an unregistered shortcut).
+- 04 / 1 / approved: architect rerun: 141 unit and 30 e2e tests pass, including the real self-test (visible when off,
+  hidden when on). One small title bar fix goes into brief 05.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
 - 2026-12-20 Issue 01 merged.
 - 2026-12-20 Issue 02 merged.
 - 2026-12-20 Issue 03 merged.
+- 2026-12-20 Issue 04 merged. **Milestone 1, the desktop shell, is complete** except for manual tests with real apps.
 
 ## Notes
 - The user trusted the repository on 2026-12-20, so developers get their own chats again (from issue 04). Ignore SG-01.
