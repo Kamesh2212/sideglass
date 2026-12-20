@@ -49,12 +49,13 @@ export const SettingsPatchSchema = z
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
-/** Update from the renderer: `windowBounds` is written only by the main process, so it is not accepted here. */
+/**
+ * Update from the renderer. `windowBounds` is written only by the main process. `shortcut` and `captureProtection`
+ * can fail to apply, so each has its own channel (`shortcut:change`, and `capture:set-enabled` in issue 04).
+ */
 export const RendererSettingsPatchSchema = z
   .strictObject({
     alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
-    shortcut: settingSchemas.shortcut.optional(),
-    captureProtection: settingSchemas.captureProtection.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

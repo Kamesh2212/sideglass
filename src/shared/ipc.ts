@@ -14,15 +14,29 @@ export type AppInfo = z.infer<typeof AppInfoSchema>;
  * Every IPC channel, defined once: its Zod request schema and its response schema (used for the type).
  * Handlers, preload and renderer all derive their types from this object.
  */
+export const ShortcutStatusSchema = z.object({ accelerator: z.string(), registered: z.boolean() });
+export type ShortcutStatus = z.infer<typeof ShortcutStatusSchema>;
+
 export const contract = {
   'app:info': { request: z.undefined(), response: AppInfoSchema },
   'settings:get': { request: z.undefined(), response: SettingsSchema },
   'settings:update': { request: RendererSettingsPatchSchema, response: SettingsSchema },
+  'window:hide': { request: z.undefined(), response: z.undefined() },
+  'window:minimise': { request: z.undefined(), response: z.undefined() },
+  'shortcut:get-status': { request: z.undefined(), response: ShortcutStatusSchema },
+  'shortcut:change': {
+    request: z.strictObject({ accelerator: z.string().min(1).max(64) }),
+    response: ShortcutStatusSchema,
+  },
+  'shortcut:set-recording': { request: z.strictObject({ active: z.boolean() }), response: z.undefined() },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
 export const events = {
   'settings:changed': SettingsSchema,
+  'window:shown': z.undefined(),
+  'window:open-settings': z.undefined(),
+  'shortcut:status': ShortcutStatusSchema,
 } as const;
 
 export type Events = typeof events;
@@ -48,5 +62,19 @@ export interface SideglassApi {
     update(patch: RequestOf<'settings:update'>): Promise<Result<Settings>>;
     /** Returns the function that stops listening. The listener gets the new settings only, never the Electron event. */
     onChanged(listener: (settings: Settings) => void): () => void;
+  };
+  window: {
+    hide(): Promise<Result<undefined>>;
+    minimise(): Promise<Result<undefined>>;
+    /** Fires when the window is shown, so the page can focus its main control. */
+    onShown(listener: () => void): () => void;
+    /** Fires when the tray's Settings item is chosen. */
+    onOpenSettings(listener: () => void): () => void;
+  };
+  shortcut: {
+    getStatus(): Promise<Result<ShortcutStatus>>;
+    change(accelerator: string): Promise<Result<ShortcutStatus>>;
+    setRecording(active: boolean): Promise<Result<undefined>>;
+    onStatus(listener: (status: ShortcutStatus) => void): () => void;
   };
 }

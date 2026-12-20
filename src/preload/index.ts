@@ -28,6 +28,18 @@ const api: SideglassApi = {
     update: (patch) => invoke('settings:update', patch),
     onChanged: (listener) => subscribe('settings:changed', listener),
   },
+  window: {
+    hide: () => invoke('window:hide', undefined),
+    minimise: () => invoke('window:minimise', undefined),
+    onShown: (listener) => subscribe('window:shown', () => listener()),
+    onOpenSettings: (listener) => subscribe('window:open-settings', () => listener()),
+  },
+  shortcut: {
+    getStatus: () => invoke('shortcut:get-status', undefined),
+    change: (accelerator) => invoke('shortcut:change', { accelerator }),
+    setRecording: (active) => invoke('shortcut:set-recording', { active }),
+    onStatus: (listener) => subscribe('shortcut:status', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

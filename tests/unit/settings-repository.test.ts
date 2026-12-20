@@ -134,6 +134,11 @@ describe('settings schemas', () => {
     expect(RendererSettingsPatchSchema.safeParse({ windowBounds: { x: 0, y: 0, width: 1, height: 1 } }).success).toBe(
       false,
     );
-    expect(RendererSettingsPatchSchema.safeParse({ captureProtection: true }).success).toBe(true);
+    expect(RendererSettingsPatchSchema.safeParse({ alwaysOnTop: false }).success).toBe(true);
+  });
+
+  it('the renderer schema does not accept shortcut or captureProtection (they have their own channels)', () => {
+    expect(RendererSettingsPatchSchema.safeParse({ shortcut: 'Alt+Space' }).success).toBe(false);
+    expect(RendererSettingsPatchSchema.safeParse({ captureProtection: true }).success).toBe(false);
   });
 });
