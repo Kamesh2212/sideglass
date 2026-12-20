@@ -169,7 +169,8 @@ type AIStreamEvent =
 
 ## 11. Chat flow
 1. `chat:send { conversationId?, provider, model, text }` validates and stores the user message.
-2. An assistant row is stored as `streaming`; the reply returns `{ conversationId, messageId, requestId }`.
+2. An assistant row is stored as `streaming`; the reply returns `the conversation and both messages; the assistant message id
+   identifies the reply`.
 3. `context-builder` selects the newest messages that fit the model's budget, always including the latest one.
 4. Text deltas are batched every 33 ms into `chat:event`, so the interface is not flooded.
 5. Partial text is saved at most once a second, and the final text with its status at the end.

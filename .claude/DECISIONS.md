@@ -40,3 +40,6 @@ Made by Claude while the user was away; the user can overrule any of them. Detai
 - 2026-12-20 - A refusal is shown as it is, with no automatic switch to another Claude model (Anthropic offers one) - the
   reply should come from the model the user chose
 - 2026-12-20 - The AI SDKs must ignore `OPENAI_*` and `ANTHROPIC_*` environment variables - they could redirect a key
+- 2026-12-20 - At most about 150,000 tokens of a conversation are sent per message; older ones are left out and the app
+  says so - limits the cost of one message
+- 2026-12-20 - Chat split into engine (08) and interface (08b) - each stays small enough to review
