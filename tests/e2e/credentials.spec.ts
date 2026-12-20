@@ -3,6 +3,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { launchApp, makeUserData, quitApp, removeUserData } from './helpers';
+import { filesContaining } from '../helpers/raw-files';
 
 const MARKER = 'sk-ant-test-MARKER7q4Zx91LmN2vB8wKd3Rt';
 const MARKER_OPENAI = 'sk-test-MARKER-openai-5Fh2Gj8Pq1Wc0Yb';
@@ -33,36 +34,6 @@ test.afterEach(async () => {
 async function openSettings(): Promise<void> {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByTestId('api-keys')).toBeVisible();
-}
-
-/** Needles for a text: UTF-8, UTF-16 and base64 of both, at all three alignments. */
-function needles(text: string): Buffer[] {
-  const raw = [Buffer.from(text, 'utf8'), Buffer.from(text, 'utf16le')];
-  const found: Buffer[] = [...raw];
-  for (const bytes of raw) {
-    for (const [offset, skip] of [
-      [0, 0],
-      [1, 2],
-      [2, 3],
-    ] as const) {
-      const encoded = Buffer.concat([Buffer.alloc(offset), bytes]).toString('base64');
-      found.push(Buffer.from(encoded.slice(skip, -2), 'latin1'));
-    }
-  }
-  return found;
-}
-
-/** Every file under `dir` that holds the text in any of its forms. Run after the app has quit, so nothing is locked. */
-async function filesContaining(dir: string, text: string): Promise<string[]> {
-  const list = needles(text);
-  const hits: string[] = [];
-  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const file = path.join(entry.parentPath, entry.name);
-    const data = await readFile(file);
-    if (list.some((needle) => data.includes(needle))) hits.push(file);
-  }
-  return hits;
 }
 
 test('AC2: the bridge has exactly the four functions and the event, and no result holds the key', async () => {

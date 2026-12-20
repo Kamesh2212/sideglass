@@ -1,0 +1,65 @@
+import { z } from 'zod';
+import { ERROR_CODES } from './errors';
+import { ProviderIdSchema } from './providers';
+
+export const MAX_TITLE_LENGTH = 200;
+export const MAX_TEXT_LENGTH = 1_000_000;
+
+export const MessageRoleSchema = z.enum(['user', 'assistant']);
+export type MessageRole = z.infer<typeof MessageRoleSchema>;
+export const MessageStatusSchema = z.enum(['complete', 'streaming', 'stopped', 'failed']);
+export type MessageStatus = z.infer<typeof MessageStatusSchema>;
+
+export const TitleSchema = z.string().max(MAX_TITLE_LENGTH);
+export const MessageTextSchema = z.string().max(MAX_TEXT_LENGTH);
+
+/** `title` is null, and `unreadable` true, when the stored title cannot be decrypted. */
+export const ConversationSchema = z.strictObject({
+  id: z.string(),
+  title: z.string().nullable(),
+  unreadable: z.boolean(),
+  provider: ProviderIdSchema.nullable(),
+  model: z.string().nullable(),
+  createdAt: z.number().int(),
+  updatedAt: z.number().int(),
+});
+export type Conversation = z.infer<typeof ConversationSchema>;
+
+/** `text` is null, and `unreadable` true, when the stored content cannot be decrypted. */
+export const MessageSchema = z.strictObject({
+  id: z.string(),
+  conversationId: z.string(),
+  seq: z.number().int(),
+  role: MessageRoleSchema,
+  text: z.string().nullable(),
+  unreadable: z.boolean(),
+  status: MessageStatusSchema,
+  provider: ProviderIdSchema.nullable(),
+  model: z.string().nullable(),
+  errorCode: z.enum(ERROR_CODES).nullable(),
+  createdAt: z.number().int(),
+});
+export type Message = z.infer<typeof MessageSchema>;
+
+export const NewConversationSchema = z.strictObject({
+  title: TitleSchema,
+  provider: ProviderIdSchema.nullable(),
+  model: z.string().max(200).nullable(),
+});
+export type NewConversation = z.infer<typeof NewConversationSchema>;
+
+export const NewMessageSchema = z.strictObject({
+  role: MessageRoleSchema,
+  text: MessageTextSchema,
+  status: MessageStatusSchema,
+  provider: ProviderIdSchema.nullable(),
+  model: z.string().max(200).nullable(),
+});
+export type NewMessage = z.infer<typeof NewMessageSchema>;
+
+export const MessagePatchSchema = z.strictObject({
+  text: MessageTextSchema.optional(),
+  status: MessageStatusSchema.optional(),
+  errorCode: z.enum(ERROR_CODES).nullable().optional(),
+});
+export type MessagePatch = z.infer<typeof MessagePatchSchema>;
