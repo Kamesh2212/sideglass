@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProviderIdSchema } from './providers';
 
 const WindowBoundsSchema = z
   .object({
@@ -18,6 +19,8 @@ export const settingSchemas = {
   shortcut: z.string().min(1).max(64),
   captureProtection: z.boolean(),
   windowBounds: WindowBoundsSchema,
+  /** The provider and model of the last message sent: where the next new chat starts. Written by the main process only. */
+  chatTarget: z.strictObject({ provider: ProviderIdSchema, model: z.string().min(1).max(200) }).nullable(),
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -31,6 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   shortcut: 'Control+Space',
   captureProtection: false,
   windowBounds: null,
+  chatTarget: null,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -45,12 +49,13 @@ export const SettingsPatchSchema = z
     shortcut: settingSchemas.shortcut.optional(),
     captureProtection: settingSchemas.captureProtection.optional(),
     windowBounds: settingSchemas.windowBounds.optional(),
+    chatTarget: settingSchemas.chatTarget.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
 /**
- * Update from the renderer. `windowBounds` is written only by the main process. `shortcut` and `captureProtection`
+ * Update from the renderer. `windowBounds` and `chatTarget` are written only by the main process. `shortcut` and `captureProtection`
  * can fail to apply, so each has its own channel (`shortcut:change`, and `capture:set-enabled` in issue 04).
  */
 export const RendererSettingsPatchSchema = z

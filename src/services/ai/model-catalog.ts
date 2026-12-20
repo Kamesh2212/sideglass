@@ -19,6 +19,8 @@ export interface ModelCatalogOptions {
 export interface ModelCatalog {
   /** Never throws for provider failures: the list is still useful, and `error` says what went wrong. */
   list(provider: ProviderId, options?: { refresh?: boolean }): Promise<ModelList>;
+  /** One model from the saved list. Reads the cache only and never makes a request; null when it is not known. */
+  find(provider: ProviderId, model: string): ModelInfo | null;
   /** Call when a key is saved, deleted or reset: drops the cached list and discards any request still running. */
   invalidate(provider: ProviderId): void;
 }
@@ -99,6 +101,7 @@ export function createModelCatalog(options: ModelCatalogOptions): ModelCatalog {
       running.set(provider, { generation: startedAt, promise });
       return promise;
     },
+    find: (provider, model) => options.cache.get(provider)?.models.find((m) => m.id === model) ?? null,
     invalidate(provider) {
       generation[provider] += 1;
       running.delete(provider);

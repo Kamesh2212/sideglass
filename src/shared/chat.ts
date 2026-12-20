@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ConversationSchema, MessageSchema } from './conversations';
 import type { ErrorCode } from './errors';
 import { ProviderIdSchema, type ProviderId } from './providers';
 
@@ -97,3 +98,30 @@ export const ChatRetryRequestSchema = z.strictObject({
 });
 export type ChatRetryRequest = z.infer<typeof ChatRetryRequestSchema>;
 export const ConversationsGetRequestSchema = z.strictObject({ id: IdSchema });
+
+export const ChatDeltaEventSchema = z.strictObject({
+  type: z.literal('delta'),
+  conversationId: z.string(),
+  messageId: z.string(),
+  /** The length of the reply text before this delta. A page whose text has another length reloads the conversation. */
+  offset: z.number().int().nonnegative(),
+  text: z.string(),
+});
+export const ChatFinishedEventSchema = z.strictObject({ type: z.literal('finished'), message: MessageSchema });
+export const ChatEventSchema = z.discriminatedUnion('type', [ChatDeltaEventSchema, ChatFinishedEventSchema]);
+export type ChatEvent = z.infer<typeof ChatEventSchema>;
+
+export const ChatStartedSchema = z.strictObject({
+  conversation: ConversationSchema,
+  userMessage: MessageSchema.nullable(),
+  assistantMessage: MessageSchema,
+  /** True when older messages were left out of what the model sees. */
+  trimmed: z.boolean(),
+});
+export type ChatStarted = z.infer<typeof ChatStartedSchema>;
+
+export const ConversationWithMessagesSchema = z.strictObject({
+  conversation: ConversationSchema,
+  messages: z.array(MessageSchema),
+});
+export type ConversationWithMessages = z.infer<typeof ConversationWithMessagesSchema>;
