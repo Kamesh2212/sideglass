@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restoreBounds, toggleAction, type DisplayLike } from '../../src/main/window-bounds';
+import { restoreBounds, toggleAction, type DisplayLike, windowBackground } from '../../src/main/window-bounds';
 
 const d = (x: number, y: number, width: number, height: number): DisplayLike => ({ workArea: { x, y, width, height } });
 const main = d(0, 0, 1920, 1040);
@@ -83,5 +83,12 @@ describe('toggleAction', () => {
   ];
   it.each(table)('visible=%s minimised=%s focused=%s -> %s', (visible, minimised, focused, expected) => {
     expect(toggleAction({ visible, minimised, focused })).toBe(expected);
+  });
+});
+
+describe('windowBackground', () => {
+  it('is dark in dark mode, so there is no white flash', () => {
+    expect(windowBackground(true)).toBe('#171717');
+    expect(windowBackground(false)).toBe('#ffffff');
   });
 });

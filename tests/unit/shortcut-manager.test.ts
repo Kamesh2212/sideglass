@@ -176,3 +176,27 @@ describe('shortcut manager', () => {
     expect(t.held.size).toBe(0);
   });
 });
+
+describe('shortcut manager when the saved shortcut is not registered', () => {
+  it('tries the same shortcut again without saving it', () => {
+    const t = setup({ taken: ['Control+Space'] });
+    t.m.start();
+    expect(t.m.getStatus().registered).toBe(false);
+    expect(failure(() => t.m.change('Control+Space')).error.code).toBe('shortcut_unavailable');
+    t.taken.length = 0;
+    expect(t.m.change('Control+Space')).toEqual({ accelerator: 'Control+Space', registered: true });
+    expect(t.held.has('Control+Space')).toBe(true);
+    expect(t.log.some((l) => l.startsWith('save'))).toBe(false);
+  });
+
+  it('does not claim the old shortcut still works', () => {
+    const taken = setup({ taken: ['Control+Space', 'Alt+Space'] });
+    taken.m.start();
+    expect(failure(() => taken.m.change('Alt+Space')).error.message).not.toContain('still works');
+    const disk = setup({ taken: ['Control+Space'], saveFails: true });
+    disk.m.start();
+    const error = failure(() => disk.m.change('Alt+Space')).error;
+    expect(error).toMatchObject({ code: 'storage_failed' });
+    expect(error.message).not.toContain('still works');
+  });
+});

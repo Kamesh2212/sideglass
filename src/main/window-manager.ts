@@ -1,7 +1,7 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, nativeTheme, screen } from 'electron';
 import type { Emit } from './ipc/emit';
 import type { SettingsService } from './settings-service';
-import { MIN_SIZE, restoreBounds, toggleAction, type Rect } from './window-bounds';
+import { MIN_SIZE, restoreBounds, toggleAction, windowBackground, type Rect } from './window-bounds';
 
 const SAVE_DELAY_MS = 500;
 
@@ -112,7 +112,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
         minHeight: MIN_SIZE.height,
         frame: false,
         transparent: false,
-        backgroundColor: '#ffffff',
+        backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
         maximizable: false,
         fullscreenable: false,
         show: false,
