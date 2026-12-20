@@ -1,4 +1,15 @@
-import { app, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, session, Tray } from 'electron';
+import {
+  app,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  protocol,
+  safeStorage,
+  session,
+  Tray,
+} from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -9,6 +20,7 @@ import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
+import { createCredentialHandlers } from './ipc/credential-handlers';
 import { createEmitter } from './ipc/emit';
 import { registerHandlers } from './ipc/register';
 import { isTrustedFrame, originOf } from './ipc/sender';
@@ -18,9 +30,12 @@ import { createWindowHandlers } from './ipc/window-handlers';
 import { applySecurity } from './security';
 import { createSettingsService } from './settings-service';
 import { createShortcutManager } from './shortcut-manager';
+import { createProviderKeys } from './provider-keys';
+import { createSafeStorageCipher } from './safe-storage-cipher';
 import { createTray, PLACEHOLDER_ICON_DATA_URL, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
+import { createCredentialStore } from '../services/credentials/credential-store';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
@@ -77,6 +92,14 @@ void app.whenReady().then(() => {
     createSettingsRepository(database, { now: Date.now, onInvalid: () => undefined }),
   );
   const emit = createEmitter(() => windows?.getWindow()?.webContents);
+  // `providerKeys.getKey` is for the AI code of issue 06 in this process; no handler may expose it.
+  const providerKeys = createProviderKeys(
+    createCredentialStore({
+      filePath: path.join(app.getPath('userData'), 'credentials.json'),
+      cipher: createSafeStorageCipher(safeStorage),
+      now: Date.now,
+    }),
+  );
   settings.onChange((next) => emit('settings:changed', next));
 
   const shortcuts = createShortcutManager({
@@ -126,6 +149,7 @@ void app.whenReady().then(() => {
       ...createWindowHandlers({ hide: () => manager.hide(), minimise: () => manager.minimise() }),
       ...createShortcutHandlers(shortcuts),
       ...createCaptureHandlers(capture),
+      ...createCredentialHandlers(providerKeys, (status) => emit('credentials:changed', status)),
     },
     (event) =>
       isTrustedFrame(

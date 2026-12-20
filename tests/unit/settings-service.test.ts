@@ -156,6 +156,7 @@ describe('emitter', () => {
       'window:open-settings',
       'shortcut:status',
       'capture:status',
+      'credentials:changed',
     ]);
   });
 });
