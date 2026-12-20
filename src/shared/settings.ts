@@ -1,0 +1,60 @@
+import { z } from 'zod';
+
+const WindowBoundsSchema = z
+  .object({
+    x: z.number().int(),
+    y: z.number().int(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  })
+  .nullable();
+
+/**
+ * One schema per key. They deliberately carry no `.default()`: in Zod 4 a `.partial()` of defaulted schemas would fill
+ * the defaults back in, so an update of one key could reset the others. Defaults live in `DEFAULT_SETTINGS`.
+ */
+export const settingSchemas = {
+  alwaysOnTop: z.boolean(),
+  shortcut: z.string().min(1).max(64),
+  captureProtection: z.boolean(),
+  windowBounds: WindowBoundsSchema,
+} as const;
+
+export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
+export type SettingKey = keyof Settings;
+export type WindowBounds = NonNullable<Settings['windowBounds']>;
+
+export const SETTING_KEYS = Object.keys(settingSchemas) as SettingKey[];
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
+  alwaysOnTop: true,
+  shortcut: 'Control+Space',
+  captureProtection: false,
+  windowBounds: null,
+});
+
+export const SettingsSchema = z.strictObject(settingSchemas);
+
+const nonEmpty = (patch: Record<string, unknown>) => Object.values(patch).some((v) => v !== undefined);
+const NON_EMPTY = { message: 'An update must change at least one setting.' };
+
+/** Update from the main process: any key. Strict (unknown keys rejected) and non-empty. */
+export const SettingsPatchSchema = z
+  .strictObject({
+    alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
+    shortcut: settingSchemas.shortcut.optional(),
+    captureProtection: settingSchemas.captureProtection.optional(),
+    windowBounds: settingSchemas.windowBounds.optional(),
+  })
+  .refine(nonEmpty, NON_EMPTY);
+export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
+
+/** Update from the renderer: `windowBounds` is written only by the main process, so it is not accepted here. */
+export const RendererSettingsPatchSchema = z
+  .strictObject({
+    alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
+    shortcut: settingSchemas.shortcut.optional(),
+    captureProtection: settingSchemas.captureProtection.optional(),
+  })
+  .refine(nonEmpty, NON_EMPTY);
+export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;
