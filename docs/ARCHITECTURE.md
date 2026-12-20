@@ -89,6 +89,7 @@ derive their types from it, so a mismatch fails the build.
 | capture | `capture:get-status`, `capture:set-enabled`, `capture:self-test` |
 | credentials | `credentials:status`, `credentials:set`, `credentials:delete`, `credentials:reset` (there is no read) |
 | models | `models:list` |
+| history | `history:status`, `history:clear` (state of the key that protects conversations) |
 | chat | `chat:send`, `chat:stop`, `chat:retry` |
 | conversations | `conversations:list`, `:get`, `:rename`, `:delete`, `:delete-all`, `:export` |
 | app | `app:info`, `app:clear-data` |
@@ -129,6 +130,8 @@ transaction, tracked in `PRAGMA user_version`. A database from a newer app versi
 | settings | key PK, value (JSON), updated_at |
 | conversations | id PK, title (encrypted), provider, model, created_at, updated_at |
 | messages | id PK, conversation_id FK ON DELETE CASCADE, seq, role, content (encrypted), status, provider, model, error_code, created_at; UNIQUE(conversation_id, seq) |
+| model_cache | provider PK, models (JSON), fetched_at |
+| crypto_check | one row: a fixed text encrypted with the data key, to recognise a wrong key |
 
 `status` is `complete`, `streaming`, `stopped` or `failed`. On start, leftover `streaming` rows become `failed`.
 

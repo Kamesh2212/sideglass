@@ -2,10 +2,9 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 06 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
+- 07 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
 
 ## Queue (top = next)
-07 Encrypted conversation storage
 08 Chat engine and chat interface (then milestone 2)
 09 Conversation management, export, clear data
 10 Diagnostics, hardening, V1 acceptance run
@@ -29,6 +28,8 @@ Owned by the architect. Update after every change of state.
   hidden when on). One small title bar fix goes into brief 05.
 - 05 / 1 / approved: architect rerun: 179 unit and 38 e2e tests pass. For issue 07: `getSecret` throws `missing_key` for a
   secret that cannot be decrypted, so use `inspect` first and never overwrite an unreadable data key.
+- 06 / 1 / approved: architect rerun: 417 unit and 43 e2e tests pass; no known vulnerabilities reported by the developer's
+  audit. I fixed one broken character in the "Checking the key" label. Real providers are still untested (issue 10).
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
@@ -37,6 +38,7 @@ Owned by the architect. Update after every change of state.
 - 2026-12-20 Issue 03 merged.
 - 2026-12-20 Issue 04 merged. **Milestone 1, the desktop shell, is complete** except for manual tests with real apps.
 - 2026-12-20 Issue 05 merged.
+- 2026-12-20 Issue 06 merged.
 
 ## Notes
 - The app starts a developer chat only right after a message from the user. On turns started by a report, use a
