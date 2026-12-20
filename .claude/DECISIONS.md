@@ -1,9 +1,9 @@
 # Decisions
 Current ones only, under 100 lines. Delete replaced entries; history lives in MemPalace.
 Format: `YYYY-MM-DD - decision - why`
-Source of all entries below: the user's rough plan, `docs/architecture-plan.md`.
 
 ## User
+From the rough plan (`docs/architecture-plan.md`) unless noted.
 - 2026-12-20 - Windows 10/11 only, with GPT and Claude as the V1 providers - keeps the first release small
 - 2026-12-20 - Local-first, no backend; the main process calls the AI APIs directly - less infrastructure and cost
 - 2026-12-20 - Build the desktop shell before any AI work - window and capture behaviour is the main early risk
@@ -17,14 +17,21 @@ Source of all entries below: the user's rough plan, `docs/architecture-plan.md`.
 - 2026-12-20 - Context isolation, sandboxed renderer, validated IPC; API keys never reach the renderer, the
   database or logs - security
 - 2026-12-20 - One `AIProvider` interface per provider, streaming - the chat engine stays provider-neutral
+- 2026-12-20 - Commit locally only for now; no remote, push or GitHub issues - user instruction in chat
+- 2026-12-20 - The architect creates issues, gives each to a new developer chat and runs them while the user is away,
+  as in focustrack and RecallRealm - user instruction in chat
 
 ## Model
-- 2026-12-20 - Folder named `sideglass` - user let Claude choose; working name, to confirm
-
-## To confirm
-- Build order: the plan puts capture protection in phase 3 but also in the first milestone. BOARD follows the
-  milestone.
-- History: phase 2 lists conversation history, but SQLite is in phase 4.
-- Key storage: Windows Credential Manager or Electron `safeStorage`. The plan allows an equivalent store.
-- Database at rest: the plan asks for protection but names no method.
-- `Ctrl+Space` may clash with editor autocomplete and input-language switching. Default or only an option?
+Made by Claude while the user was away; the user can overrule any of them. Details: `docs/ARCHITECTURE.md`.
+- 2026-12-20 - Folder and working name `sideglass` - user let Claude choose
+- 2026-12-20 - `node:sqlite`, not better-sqlite3 - built into Electron, no native rebuild; tested in Electron 45
+- 2026-12-20 - API keys through async `safeStorage` (DPAPI), not Credential Manager - same per-user protection, no
+  native module; the synchronous API is removed in Electron 46
+- 2026-12-20 - Conversation titles and content encrypted with AES-256-GCM - the plan asks for protection at rest;
+  cost: no SQL search over content
+- 2026-12-20 - TypeScript 6.0.x, not 7 - typescript-eslint does not support 7 yet
+- 2026-12-20 - Storage foundation comes before the window - window, shortcut and capture settings must be saved
+- 2026-12-20 - `Control+Space` is the default but can be changed - the plan names it; it may clash with editors
+- 2026-12-20 - Capture protection is off by default - it is an option the user turns on
+- 2026-12-20 - Normal taskbar button, name and process - capture exclusion is the only visibility feature
+- 2026-12-20 - Click-through, images, voice, themes and automatic updates come after V1 - scope

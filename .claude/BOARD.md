@@ -1,18 +1,27 @@
 # Board
+Owned by the architect. Update after every change of state.
 
-## Active
-- None
+## Active (at most one)
+- 01, about to start
 
-## Queue
-First milestone:
-1. Scaffold Electron Forge, React, TypeScript, Tailwind and Vitest, with secure window defaults
-2. Floating window: always on top, drag, resize, show and hide with the global shortcut
-3. Capture protection: setting, status indicator, and tests against real capture apps
+## Queue (top = next)
+02 Database foundation and settings store
+03 Floating window, tray and global shortcut
+04 Capture protection, status and self-test (then milestone 1)
+05 Credential store and key settings
+06 Provider layer: OpenAI and Anthropic
+07 Encrypted conversation storage
+08 Chat engine and chat interface (then milestone 2)
+09 Conversation management, export, clear data
+10 Diagnostics, hardening, V1 acceptance run
+11 Installer, icon, start with Windows
 
-Later: AI providers and chat, persistence and key storage, advanced features, packaging (plan section 8).
+## For the user
+- Review the "Model" decisions in DECISIONS.md.
+- Real API keys and real meeting apps are needed for the final checks in issues 04 and 10.
 
-## Review notes
-- None
+## Review log
+(issue / round / verdict / why)
 
 ## Done
-- 2026-12-20 Project setup (rules, roles, decisions). Git repository created. No product code yet.
+- 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
