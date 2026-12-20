@@ -1,7 +1,7 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, nativeTheme, screen } from 'electron';
 import type { Emit } from './ipc/emit';
 import type { SettingsService } from './settings-service';
-import { MIN_SIZE, restoreBounds, toggleAction, type Rect } from './window-bounds';
+import { MIN_SIZE, restoreBounds, toggleAction, windowBackground, type Rect } from './window-bounds';
 
 const SAVE_DELAY_MS = 500;
 
@@ -10,6 +10,8 @@ export interface WindowManagerOptions {
   preloadPath: string;
   url: string;
   emit: Emit;
+  /** Called right after the window is created, before it is loaded or shown (capture protection is applied then). */
+  onCreated: (window: BrowserWindow) => void;
   /** Called when the window is hidden, loses focus or reloads (the shortcut manager re-registers then). */
   onLoseFocus: () => void;
 }
@@ -110,7 +112,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
         minHeight: MIN_SIZE.height,
         frame: false,
         transparent: false,
-        backgroundColor: '#ffffff',
+        backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
         maximizable: false,
         fullscreenable: false,
         show: false,
@@ -125,6 +127,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       });
       applyExactBounds(created, bounds);
       win = created;
+      options.onCreated(created);
       applyAlwaysOnTop(settings.get().alwaysOnTop);
 
       created.once('ready-to-show', () => show());

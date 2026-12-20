@@ -68,3 +68,8 @@ export interface ToggleState {
 export function toggleAction(state: ToggleState): 'show' | 'hide' {
   return state.visible && !state.minimised && state.focused ? 'hide' : 'show';
 }
+
+/** The colour shown before the page has painted; it matches the page, so dark mode has no white flash. */
+export function windowBackground(dark: boolean): string {
+  return dark ? '#171717' : '#ffffff';
+}

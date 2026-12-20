@@ -74,18 +74,21 @@ export function createShortcutManager(options: ShortcutManagerOptions): Shortcut
           'That is not a usable shortcut. Use Control, Alt or Windows with a key.',
         );
       }
-      if (parsed === accelerator) return status();
+      // The same shortcut again is a retry when it could not be registered before.
+      const same = parsed === accelerator;
+      if (same && registered) return status();
       if (!tryRegister(parsed)) {
         throw new AppFailure(
           'shortcut_unavailable',
-          `${parsed} is already used by another program. Your current shortcut still works.`,
+          `${parsed} is already used by another program.${registered ? ' Your current shortcut still works.' : ''}`,
         );
       }
       try {
-        settings.update({ shortcut: parsed });
+        if (!same) settings.update({ shortcut: parsed });
       } catch {
         unregister(parsed);
-        throw new AppFailure('storage_failed', 'Your shortcut could not be saved. The old one still works.', true);
+        const oldWorks = registered ? ' The old one still works.' : '';
+        throw new AppFailure('storage_failed', `Your shortcut could not be saved.${oldWorks}`, true);
       }
       if (held) unregister(accelerator);
       accelerator = parsed;

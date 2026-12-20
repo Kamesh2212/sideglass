@@ -1,13 +1,25 @@
 import type { Handlers } from '../../src/shared/ipc';
 
+const captureStatus = { requested: false, active: false, support: 'excluded', lastSelfTest: null } as const;
+
 /** Handlers for channels a test does not care about. */
 export const otherHandlerStubs: Pick<
   Handlers,
-  'window:hide' | 'window:minimise' | 'shortcut:get-status' | 'shortcut:change' | 'shortcut:set-recording'
+  | 'window:hide'
+  | 'window:minimise'
+  | 'shortcut:get-status'
+  | 'shortcut:change'
+  | 'shortcut:set-recording'
+  | 'capture:get-status'
+  | 'capture:set-enabled'
+  | 'capture:self-test'
 > = {
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
   'shortcut:get-status': () => ({ accelerator: 'Control+Space', registered: true }),
   'shortcut:change': () => ({ accelerator: 'Control+Space', registered: true }),
   'shortcut:set-recording': () => undefined,
+  'capture:get-status': () => captureStatus,
+  'capture:set-enabled': () => captureStatus,
+  'capture:self-test': () => captureStatus,
 };

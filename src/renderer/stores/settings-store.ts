@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { CaptureStatus } from '../../shared/capture';
 import type { AppInfo, ShortcutStatus } from '../../shared/ipc';
 import type { Settings } from '../../shared/settings';
 
@@ -11,11 +12,19 @@ interface SettingsState {
   /** The reason the last shortcut change was refused. Shown next to the shortcut control. */
   shortcutError: string | null;
   ready: boolean;
+  capture: CaptureStatus | null;
+  /** The reason the last capture change or test failed. Shown in the Screen capture section. */
+  captureError: string | null;
+  testing: boolean;
   /** Loads everything and starts listening. Returns the function that stops listening. */
   init(): () => void;
   setAlwaysOnTop(on: boolean): Promise<void>;
   changeShortcut(accelerator: string): Promise<boolean>;
   setShortcutError(message: string | null): void;
+  /** Reads the state back from the window again. */
+  refreshCapture(): Promise<void>;
+  setCaptureProtection(on: boolean): Promise<void>;
+  runSelfTest(): Promise<void>;
 }
 
 export const useSettingsStore = create<SettingsState>((set) => ({
@@ -25,13 +34,19 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   error: null,
   shortcutError: null,
   ready: false,
+  capture: null,
+  captureError: null,
+  testing: false,
 
   init() {
     const api = window.sideglass;
     const stops = [
       api.settings.onChanged((settings) => set({ settings })),
       api.shortcut.onStatus((shortcut) => set({ shortcut })),
+      api.capture.onStatus((capture) => set({ capture })),
+      api.window.onShown(() => void useSettingsStore.getState().refreshCapture()),
     ];
+    void useSettingsStore.getState().refreshCapture();
     let active = true;
     void Promise.all([api.settings.get(), api.app.info(), api.shortcut.getStatus()]).then(
       ([settings, info, shortcut]) => {
@@ -67,4 +82,23 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   },
 
   setShortcutError: (shortcutError) => set({ shortcutError }),
+
+  async refreshCapture() {
+    const result = await window.sideglass.capture.getStatus();
+    if (result.ok) set({ capture: result.value });
+    else set({ captureError: result.error.message });
+  },
+
+  async setCaptureProtection(on) {
+    const result = await window.sideglass.capture.setEnabled(on);
+    if (result.ok) set({ capture: result.value, captureError: null });
+    else set({ captureError: result.error.message });
+  },
+
+  async runSelfTest() {
+    set({ testing: true, captureError: null });
+    const result = await window.sideglass.capture.selfTest();
+    if (result.ok) set({ capture: result.value, testing: false });
+    else set({ captureError: result.error.message, testing: false });
+  },
 }));

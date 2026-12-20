@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import type { Result } from './errors';
 import { RendererSettingsPatchSchema, SettingsSchema, type Settings } from './settings';
 
@@ -29,6 +30,9 @@ export const contract = {
     response: ShortcutStatusSchema,
   },
   'shortcut:set-recording': { request: z.strictObject({ active: z.boolean() }), response: z.undefined() },
+  'capture:get-status': { request: z.undefined(), response: CaptureStatusSchema },
+  'capture:set-enabled': { request: z.strictObject({ enabled: z.boolean() }), response: CaptureStatusSchema },
+  'capture:self-test': { request: z.undefined(), response: CaptureStatusSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -37,6 +41,7 @@ export const events = {
   'window:shown': z.undefined(),
   'window:open-settings': z.undefined(),
   'shortcut:status': ShortcutStatusSchema,
+  'capture:status': CaptureStatusSchema,
 } as const;
 
 export type Events = typeof events;
@@ -76,5 +81,11 @@ export interface SideglassApi {
     change(accelerator: string): Promise<Result<ShortcutStatus>>;
     setRecording(active: boolean): Promise<Result<undefined>>;
     onStatus(listener: (status: ShortcutStatus) => void): () => void;
+  };
+  capture: {
+    getStatus(): Promise<Result<CaptureStatus>>;
+    setEnabled(enabled: boolean): Promise<Result<CaptureStatus>>;
+    selfTest(): Promise<Result<CaptureStatus>>;
+    onStatus(listener: (status: CaptureStatus) => void): () => void;
   };
 }

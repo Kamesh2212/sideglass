@@ -40,6 +40,12 @@ const api: SideglassApi = {
     setRecording: (active) => invoke('shortcut:set-recording', { active }),
     onStatus: (listener) => subscribe('shortcut:status', listener),
   },
+  capture: {
+    getStatus: () => invoke('capture:get-status', undefined),
+    setEnabled: (enabled) => invoke('capture:set-enabled', { enabled }),
+    selfTest: () => invoke('capture:self-test', undefined),
+    onStatus: (listener) => subscribe('capture:status', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);
