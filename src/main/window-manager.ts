@@ -1,7 +1,7 @@
 import { BrowserWindow, screen } from 'electron';
 import type { Emit } from './ipc/emit';
 import type { SettingsService } from './settings-service';
-import { MIN_SIZE, restoreBounds, toggleAction } from './window-bounds';
+import { MIN_SIZE, restoreBounds, toggleAction, type Rect } from './window-bounds';
 
 const SAVE_DELAY_MS = 500;
 
@@ -25,6 +25,32 @@ export interface WindowManager {
   markQuitting(): void;
   /** Saves the bounds now. */
   flush(): void;
+}
+
+/**
+ * On Windows a frameless window comes out a pixel or two larger than asked at fractional display scales (125% here),
+ * and not every size can be reached. Saving the result and asking for it again would grow the window on every start,
+ * so a few slightly smaller requests are tried and the one that lands closest to the target is kept.
+ */
+function applyExactBounds(win: BrowserWindow, target: Rect): void {
+  const best = { width: target.width, height: target.height };
+  const bestError = { width: Infinity, height: Infinity };
+  for (let shrink = 0; shrink <= 5; shrink++) {
+    win.setBounds({
+      ...target,
+      width: Math.max(target.width - shrink, 1),
+      height: Math.max(target.height - shrink, 1),
+    });
+    const got = win.getBounds();
+    for (const key of ['width', 'height'] as const) {
+      const error = Math.abs(got[key] - target[key]);
+      if (error < bestError[key]) {
+        bestError[key] = error;
+        best[key] = Math.max(target[key] - shrink, 1);
+      }
+    }
+  }
+  win.setBounds({ ...target, ...best });
 }
 
 export function createWindowManager(options: WindowManagerOptions): WindowManager {
@@ -97,6 +123,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
           webviewTag: false,
         },
       });
+      applyExactBounds(created, bounds);
       win = created;
       applyAlwaysOnTop(settings.get().alwaysOnTop);
 
