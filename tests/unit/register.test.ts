@@ -4,6 +4,7 @@ import { registerHandlers, type IpcMainLike } from '../../src/main/ipc/register'
 import { isTrustedFrame, originOf } from '../../src/main/ipc/sender';
 import type { Result } from '../../src/shared/errors';
 import { contract, type Handlers } from '../../src/shared/ipc';
+import { DEFAULT_SETTINGS } from '../../src/shared/settings';
 
 interface FakeEvent {
   url: string | null;
@@ -16,10 +17,15 @@ const goodEvent: FakeEvent = { url: 'app://sideglass/', isMainFrame: true };
 
 const info = { name: 'Sideglass', version: '1.2.3', electron: '45.8.2', windowsBuild: 26300 };
 
-function setup(handlers: Handlers) {
+const settingsStubs: Pick<Handlers, 'settings:get' | 'settings:update'> = {
+  'settings:get': () => DEFAULT_SETTINGS,
+  'settings:update': () => DEFAULT_SETTINGS,
+};
+
+function setup(handlers: Pick<Handlers, 'app:info'>) {
   const registered = new Map<string, (event: FakeEvent, ...args: unknown[]) => Promise<Result<unknown>>>();
   const ipc: IpcMainLike<FakeEvent> = { handle: (channel, listener) => void registered.set(channel, listener) };
-  registerHandlers(ipc, contract, handlers, trusted);
+  registerHandlers(ipc, contract, { ...handlers, ...settingsStubs }, trusted);
   const call = (event: FakeEvent, ...args: unknown[]) => registered.get('app:info')!(event, ...args);
   return { call, registered };
 }

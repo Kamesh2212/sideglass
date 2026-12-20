@@ -2,7 +2,7 @@
 // Everything from `shared` is imported as a type.
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Result } from '../shared/errors';
-import type { Channel, RequestOf, ResponseOf, SideglassApi } from '../shared/ipc';
+import type { Channel, EventName, EventPayload, RequestOf, ResponseOf, SideglassApi } from '../shared/ipc';
 
 async function invoke<C extends Channel>(channel: C, request: RequestOf<C>): Promise<Result<ResponseOf<C>>> {
   try {
@@ -12,9 +12,21 @@ async function invoke<C extends Channel>(channel: C, request: RequestOf<C>): Pro
   }
 }
 
+function subscribe<N extends EventName>(name: N, listener: (payload: EventPayload<N>) => void): () => void {
+  // The Electron event object is dropped here; the page only sees the payload.
+  const wrapped = (_event: unknown, payload: EventPayload<N>) => listener(payload);
+  ipcRenderer.on(name, wrapped);
+  return () => void ipcRenderer.removeListener(name, wrapped);
+}
+
 const api: SideglassApi = {
   app: {
     info: () => invoke('app:info', undefined),
+  },
+  settings: {
+    get: () => invoke('settings:get', undefined),
+    update: (patch) => invoke('settings:update', patch),
+    onChanged: (listener) => subscribe('settings:changed', listener),
   },
 };
 

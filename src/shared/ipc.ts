@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Result } from './errors';
+import { RendererSettingsPatchSchema, SettingsSchema, type Settings } from './settings';
 
 export const AppInfoSchema = z.object({
   name: z.string(),
@@ -15,7 +16,18 @@ export type AppInfo = z.infer<typeof AppInfoSchema>;
  */
 export const contract = {
   'app:info': { request: z.undefined(), response: AppInfoSchema },
+  'settings:get': { request: z.undefined(), response: SettingsSchema },
+  'settings:update': { request: RendererSettingsPatchSchema, response: SettingsSchema },
 } as const;
+
+/** Events sent from the main process to the page: event name to payload schema. */
+export const events = {
+  'settings:changed': SettingsSchema,
+} as const;
+
+export type Events = typeof events;
+export type EventName = keyof Events;
+export type EventPayload<N extends EventName> = z.infer<Events[N]>;
 
 export type Contract = typeof contract;
 export type Channel = keyof Contract;
@@ -30,5 +42,11 @@ export type Handlers = {
 export interface SideglassApi {
   app: {
     info(): Promise<Result<ResponseOf<'app:info'>>>;
+  };
+  settings: {
+    get(): Promise<Result<Settings>>;
+    update(patch: RequestOf<'settings:update'>): Promise<Result<Settings>>;
+    /** Returns the function that stops listening. The listener gets the new settings only, never the Electron event. */
+    onChanged(listener: (settings: Settings) => void): () => void;
   };
 }

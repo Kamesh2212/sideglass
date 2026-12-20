@@ -1,4 +1,5 @@
 import { fail, ok, type Result } from '../../shared/errors';
+import { AppFailure } from './app-failure';
 import type { Channel, Contract, Handlers } from '../../shared/ipc';
 
 /** The part of `ipcMain` we use; `E` is Electron's `IpcMainInvokeEvent`. */
@@ -26,7 +27,8 @@ export function registerHandlers<E>(
       try {
         const handler = handlers[channel] as (request: unknown) => unknown;
         return ok(await handler(parsed.data));
-      } catch {
+      } catch (error) {
+        if (error instanceof AppFailure) return { ok: false, error: error.error };
         // Details stay in the main process: the message may contain user data.
         return fail('internal', 'Something went wrong.');
       }
