@@ -98,7 +98,7 @@ test('AC1/AC4: save with the real safeStorage, restart, then no file holds the k
     version: number;
     secrets: Record<string, string>;
   };
-  expect(Object.keys(stored.secrets).sort()).toEqual(['provider:anthropic', 'provider:openai']);
+  expect(Object.keys(stored.secrets).sort()).toEqual(['history:data-key', 'provider:anthropic', 'provider:openai']);
   expect(await readdir(userData)).not.toContain('credentials.json.tmp');
   expect(output.join('\n')).not.toContain('MARKER');
 });

@@ -53,6 +53,11 @@ const api: SideglassApi = {
     reset: () => invoke('credentials:reset', undefined),
     onChanged: (listener) => subscribe('credentials:changed', listener),
   },
+  history: {
+    status: () => invoke('history:status', undefined),
+    clear: () => invoke('history:clear', undefined),
+    onChanged: (listener) => subscribe('history:changed', listener),
+  },
   models: {
     list: (provider, refresh) => invoke('models:list', { provider, ...(refresh === undefined ? {} : { refresh }) }),
   },

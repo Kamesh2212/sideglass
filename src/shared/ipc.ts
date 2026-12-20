@@ -8,6 +8,7 @@ import {
   type CredentialsStatus,
 } from './credentials';
 import type { Result } from './errors';
+import { HistoryStateSchema, type HistoryState } from './history';
 import type { ProviderId } from './providers';
 import { RendererSettingsPatchSchema, SettingsSchema, type Settings } from './settings';
 
@@ -46,6 +47,10 @@ export const contract = {
   'credentials:set': { request: CredentialsSetRequestSchema, response: CredentialsStatusSchema },
   'credentials:delete': { request: CredentialsDeleteRequestSchema, response: CredentialsStatusSchema },
   'credentials:reset': { request: z.undefined(), response: CredentialsStatusSchema },
+  // The state of the key that protects saved conversations. `status` tries again when the history is locked.
+  'history:status': { request: z.undefined(), response: HistoryStateSchema },
+  // Deletes every saved conversation and makes a new key. The way out of a locked history; also "delete all history".
+  'history:clear': { request: z.undefined(), response: HistoryStateSchema },
   // Never fails because of the provider: `error` inside the result says what went wrong and the list still has a model.
   'models:list': { request: ModelsListRequestSchema, response: ModelListSchema },
 } as const;
@@ -58,6 +63,7 @@ export const events = {
   'shortcut:status': ShortcutStatusSchema,
   'capture:status': CaptureStatusSchema,
   'credentials:changed': CredentialsStatusSchema,
+  'history:changed': HistoryStateSchema,
 } as const;
 
 export type Events = typeof events;
@@ -110,6 +116,11 @@ export interface SideglassApi {
     delete(provider: ProviderId): Promise<Result<CredentialsStatus>>;
     reset(): Promise<Result<CredentialsStatus>>;
     onChanged(listener: (status: CredentialsStatus) => void): () => void;
+  };
+  history: {
+    status(): Promise<Result<HistoryState>>;
+    clear(): Promise<Result<HistoryState>>;
+    onChanged(listener: (state: HistoryState) => void): () => void;
   };
   models: {
     /** `refresh` skips a fresh cache and asks the provider, which also tells whether the key works. */

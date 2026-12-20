@@ -10,6 +10,7 @@ import {
   session,
   Tray,
 } from 'electron';
+import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -22,6 +23,7 @@ import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { createCredentialHandlers } from './ipc/credential-handlers';
+import { createHistoryHandlers, withHistoryRefresh } from './ipc/history-handlers';
 import { createModelHandlers } from './ipc/model-handlers';
 import { createEmitter } from './ipc/emit';
 import { registerHandlers } from './ipc/register';
@@ -42,7 +44,9 @@ import { resolveEndpoints } from '../services/ai/endpoints';
 import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
 import { createOpenAIProvider } from '../services/ai/openai-provider';
 import { createCredentialStore } from '../services/credentials/credential-store';
+import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
 import { DatabaseError, openDatabase } from '../services/storage/database';
+import { createHistoryKey } from '../services/storage/history-key';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
@@ -66,6 +70,8 @@ applySecurity(app);
 const allowedOrigin = (devServerUrl && originOf(devServerUrl)) || APP_ORIGIN;
 
 let database: DatabaseSync | null = null;
+/** Issue 08 sends and loads messages through this. Every call needs the history key, so it throws while locked. */
+let conversations: ConversationRepository | null = null;
 let windows: WindowManager | null = null;
 let tray: TrayHandle | null = null;
 /** A second launch can arrive before the window exists; it is shown as soon as it does. */
@@ -114,6 +120,21 @@ void app.whenReady().then(() => {
   const providerKeys = createProviderKeys(credentialStore, {
     onKeyChanged: (provider) => models?.invalidate(provider),
   });
+  const history = createHistoryKey({ store: credentialStore, db: database });
+  conversations = createConversationRepository({
+    db: database,
+    cipher: () => history.cipher(),
+    now: Date.now,
+    newId: randomUUID,
+  });
+  try {
+    conversations.failInterrupted(); // needs no key, so it also runs while the history is locked
+  } catch {
+    // Not fatal: the rows stay as they are and are fixed at the next start.
+  }
+  // Start-up does not wait for this: `history:status` awaits it.
+  // `open()` never rejects, and its database errors (also after quitting) are caught inside it.
+  void history.open();
   const endpoints = resolveEndpoints({ isPackaged: app.isPackaged, env: process.env });
   const aiProviders = {
     openai: createOpenAIProvider({ getKey: () => providerKeys.getKey('openai'), endpoint: endpoints.openai }),
@@ -177,7 +198,11 @@ void app.whenReady().then(() => {
       ...createWindowHandlers({ hide: () => manager.hide(), minimise: () => manager.minimise() }),
       ...createShortcutHandlers(shortcuts),
       ...createCaptureHandlers(capture),
-      ...createCredentialHandlers(providerKeys, (status) => emit('credentials:changed', status)),
+      ...createCredentialHandlers(
+        withHistoryRefresh(providerKeys, history, (state) => emit('history:changed', state)),
+        (status) => emit('credentials:changed', status),
+      ),
+      ...createHistoryHandlers(history, (state) => emit('history:changed', state)),
       ...createModelHandlers(modelCatalog),
     },
     (event) =>
@@ -208,8 +233,13 @@ app.on('before-quit', () => windows?.markQuitting());
 app.on('will-quit', () => {
   tray?.destroy();
   tray = null;
-  database?.close();
+  try {
+    database?.close();
+  } catch {
+    // Already closed.
+  }
   database = null;
+  conversations = null;
 });
 
 // Closing the window only hides it; the tray keeps the app alive. Quit is in the tray menu.

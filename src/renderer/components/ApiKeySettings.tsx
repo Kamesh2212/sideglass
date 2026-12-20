@@ -192,7 +192,10 @@ function DamagedNotice() {
       {error && <p data-testid="credentials-reset-error">{error}</p>}
       {confirming ? (
         <div className="space-y-2">
-          <p>The damaged file is kept next to your data, with a new name. You will need to enter your keys again.</p>
+          <p>
+            The damaged file is kept next to your data, with a new name. You will need to enter your keys again. Saved
+            conversations also become unreadable, because their key is in the same file.
+          </p>
           <div className="flex gap-2">
             <button
               type="button"
