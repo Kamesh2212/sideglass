@@ -14,8 +14,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
-    "build:e2e": "electron-forge package",
-    "test:e2e": "playwright test"
+    "test:e2e": "npm run package && playwright test"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.1.2",
