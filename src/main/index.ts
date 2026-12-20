@@ -5,6 +5,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
 import { createCaptureProtection } from './capture-protection';
+import { runSelfTest } from './capture-self-test';
+import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { createEmitter } from './ipc/emit';
@@ -83,10 +85,13 @@ void app.whenReady().then(() => {
     onToggle: () => windows?.toggle(),
     onStatus: (status) => emit('shortcut:status', status),
   });
+  const selfTestDeps = createSelfTestDeps(() => windows?.getWindow() ?? null);
   const capture = createCaptureProtection({
     settings,
     windowsBuild: parseWindowsBuild(os.release()),
     onStatus: (status) => emit('capture:status', status),
+    runSelfTest: (protectedOn) => runSelfTest(selfTestDeps, protectedOn),
+    now: Date.now,
   });
   windows = createWindowManager({
     settings,

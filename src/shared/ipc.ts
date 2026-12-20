@@ -32,6 +32,7 @@ export const contract = {
   'shortcut:set-recording': { request: z.strictObject({ active: z.boolean() }), response: z.undefined() },
   'capture:get-status': { request: z.undefined(), response: CaptureStatusSchema },
   'capture:set-enabled': { request: z.strictObject({ enabled: z.boolean() }), response: CaptureStatusSchema },
+  'capture:self-test': { request: z.undefined(), response: CaptureStatusSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -84,6 +85,7 @@ export interface SideglassApi {
   capture: {
     getStatus(): Promise<Result<CaptureStatus>>;
     setEnabled(enabled: boolean): Promise<Result<CaptureStatus>>;
+    selfTest(): Promise<Result<CaptureStatus>>;
     onStatus(listener: (status: CaptureStatus) => void): () => void;
   };
 }

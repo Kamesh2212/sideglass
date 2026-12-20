@@ -34,12 +34,29 @@ function setup(opts: { stored?: boolean; saveFails?: boolean; windowsBuild?: num
       return current;
     },
   };
+  const runs: boolean[] = [];
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
   const capture = createCaptureProtection({
     settings,
     windowsBuild: opts.windowsBuild ?? 26300,
     onStatus: (s) => statuses.push(s),
+    runSelfTest: async (on) => {
+      runs.push(on);
+      await gate;
+      return on ? 'hidden' : 'visible';
+    },
+    now: () => 1000,
   });
-  return { capture, win: fakeWindow(), saves, statuses, stored: () => current.captureProtection };
+  return {
+    capture,
+    runs,
+    release: () => release(),
+    win: fakeWindow(),
+    saves,
+    statuses,
+    stored: () => current.captureProtection,
+  };
 }
 
 const codeOf = (fn: () => unknown): string => {
@@ -101,6 +118,30 @@ describe('capture protection', () => {
     t.capture.attach(t.win);
     t.win.protected = false;
     expect(t.capture.getStatus()).toMatchObject({ requested: true, active: false });
+  });
+
+  it('AC4: a self-test adds only the result, its protection state and time to the status', async () => {
+    const t = setup({ stored: true });
+    t.capture.attach(t.win);
+    t.release();
+    const status = await t.capture.selfTest();
+    expect(Object.keys(status)).toEqual(['requested', 'active', 'support', 'lastSelfTest']);
+    expect(status.lastSelfTest).toEqual({ result: 'hidden', protection: true, at: 1000 });
+    expect(t.statuses.at(-1)).toEqual(status);
+  });
+
+  it('changing the setting clears the last result, including one still running', async () => {
+    const t = setup();
+    t.capture.attach(t.win);
+    const running = t.capture.selfTest();
+    expect(t.capture.selfTest()).toBe(running);
+    t.capture.setEnabled(true);
+    t.capture.setEnabled(false);
+    t.release();
+    expect((await running).lastSelfTest).toBeNull();
+    expect(t.runs).toEqual([false]);
+    expect((await t.capture.selfTest()).lastSelfTest).not.toBeNull();
+    expect(t.capture.setEnabled(true).lastSelfTest).toBeNull();
   });
 
   it('support depends on the Windows build', () => {

@@ -12,6 +12,7 @@ export const otherHandlerStubs: Pick<
   | 'shortcut:set-recording'
   | 'capture:get-status'
   | 'capture:set-enabled'
+  | 'capture:self-test'
 > = {
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
@@ -20,4 +21,5 @@ export const otherHandlerStubs: Pick<
   'shortcut:set-recording': () => undefined,
   'capture:get-status': () => captureStatus,
   'capture:set-enabled': () => captureStatus,
+  'capture:self-test': () => captureStatus,
 };

@@ -43,6 +43,7 @@ const api: SideglassApi = {
   capture: {
     getStatus: () => invoke('capture:get-status', undefined),
     setEnabled: (enabled) => invoke('capture:set-enabled', { enabled }),
+    selfTest: () => invoke('capture:self-test', undefined),
     onStatus: (listener) => subscribe('capture:status', listener),
   },
 };
