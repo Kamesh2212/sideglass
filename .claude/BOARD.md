@@ -2,7 +2,7 @@
 Owned by the architect. Update after every change of state.
 
 ## Active (at most one)
-- 01 / sg-01 / local_146da9d8-95f1-4b05-bf1b-27b2f167ad27 / Standard (Sonnet medium) / round 0
+- 01 / subagent of the architect chat, own worktree / Standard (Sonnet) / round 0
 
 ## Queue (top = next)
 02 Database foundation and settings store
@@ -18,6 +18,8 @@ Owned by the architect. Update after every change of state.
 
 ## For the user
 - Review the "Model" decisions in DECISIONS.md.
+- Trust this repository in Claude Desktop (button in the SG-01 session). Until then developers run as subagents of the
+  architect chat. Do not let the old SG-01 session build: issue 01 is being done here.
 - Real API keys and real meeting apps are needed for the final checks in issues 04 and 10.
 
 ## Review log
