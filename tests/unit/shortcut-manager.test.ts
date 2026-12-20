@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AppFailure } from '../../src/main/ipc/app-failure';
+import { AppFailure } from '../../src/shared/errors';
 import { createShortcutManager } from '../../src/main/shortcut-manager';
 import type { ShortcutStatus } from '../../src/shared/ipc';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';

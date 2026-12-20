@@ -46,6 +46,13 @@ const api: SideglassApi = {
     selfTest: () => invoke('capture:self-test', undefined),
     onStatus: (listener) => subscribe('capture:status', listener),
   },
+  credentials: {
+    status: () => invoke('credentials:status', undefined),
+    set: (provider, key) => invoke('credentials:set', { provider, key }),
+    delete: (provider) => invoke('credentials:delete', { provider }),
+    reset: () => invoke('credentials:reset', undefined),
+    onChanged: (listener) => subscribe('credentials:changed', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

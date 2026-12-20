@@ -73,8 +73,8 @@ test('AC2: the chip shows the window state, not the setting', async () => {
     // Showing the window makes the page read the state again.
     a.emit('second-instance');
   });
-  await expect(page.getByTestId('capture-chip')).toHaveText('Capture: hidden');
   await expect(page.getByTestId('capture-warning')).toHaveText('Capture: check settings');
+  await expect(page.getByTestId('capture-chip')).toHaveCount(0);
   await openSettings();
   await expect(page.getByTestId('capture-protection')).not.toBeChecked();
 });

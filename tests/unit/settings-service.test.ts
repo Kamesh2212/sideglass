@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSettingsHandlers } from '../../src/main/ipc/settings-handlers';
-import { AppFailure } from '../../src/main/ipc/app-failure';
 import { createEmitter } from '../../src/main/ipc/emit';
 import { registerHandlers, type IpcMainLike } from '../../src/main/ipc/register';
 import { createSettingsService } from '../../src/main/settings-service';
 import type { SettingsRepository } from '../../src/services/storage/settings-repository';
-import type { Result } from '../../src/shared/errors';
+import { AppFailure, type Result } from '../../src/shared/errors';
 import { contract, events, type Handlers } from '../../src/shared/ipc';
 import { DEFAULT_SETTINGS, type Settings, type SettingsPatch } from '../../src/shared/settings';
 import { otherHandlerStubs } from './handler-stubs';
@@ -157,6 +156,7 @@ describe('emitter', () => {
       'window:open-settings',
       'shortcut:status',
       'capture:status',
+      'credentials:changed',
     ]);
   });
 });

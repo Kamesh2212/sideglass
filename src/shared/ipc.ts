@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
+import {
+  CredentialsDeleteRequestSchema,
+  CredentialsSetRequestSchema,
+  CredentialsStatusSchema,
+  type CredentialsStatus,
+} from './credentials';
 import type { Result } from './errors';
+import type { ProviderId } from './providers';
 import { RendererSettingsPatchSchema, SettingsSchema, type Settings } from './settings';
 
 export const AppInfoSchema = z.object({
@@ -33,6 +40,11 @@ export const contract = {
   'capture:get-status': { request: z.undefined(), response: CaptureStatusSchema },
   'capture:set-enabled': { request: z.strictObject({ enabled: z.boolean() }), response: CaptureStatusSchema },
   'capture:self-test': { request: z.undefined(), response: CaptureStatusSchema },
+  // There is no channel that returns a key. The page sees only the state and the last 4 characters.
+  'credentials:status': { request: z.undefined(), response: CredentialsStatusSchema },
+  'credentials:set': { request: CredentialsSetRequestSchema, response: CredentialsStatusSchema },
+  'credentials:delete': { request: CredentialsDeleteRequestSchema, response: CredentialsStatusSchema },
+  'credentials:reset': { request: z.undefined(), response: CredentialsStatusSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -42,6 +54,7 @@ export const events = {
   'window:open-settings': z.undefined(),
   'shortcut:status': ShortcutStatusSchema,
   'capture:status': CaptureStatusSchema,
+  'credentials:changed': CredentialsStatusSchema,
 } as const;
 
 export type Events = typeof events;
@@ -87,5 +100,12 @@ export interface SideglassApi {
     setEnabled(enabled: boolean): Promise<Result<CaptureStatus>>;
     selfTest(): Promise<Result<CaptureStatus>>;
     onStatus(listener: (status: CaptureStatus) => void): () => void;
+  };
+  credentials: {
+    status(): Promise<Result<CredentialsStatus>>;
+    set(provider: ProviderId, key: string): Promise<Result<CredentialsStatus>>;
+    delete(provider: ProviderId): Promise<Result<CredentialsStatus>>;
+    reset(): Promise<Result<CredentialsStatus>>;
+    onChanged(listener: (status: CredentialsStatus) => void): () => void;
   };
 }

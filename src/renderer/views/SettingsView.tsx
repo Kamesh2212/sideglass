@@ -1,3 +1,4 @@
+import { ApiKeySettings } from '../components/ApiKeySettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
 import { useSettingsStore } from '../stores/settings-store';
@@ -40,6 +41,8 @@ export function SettingsView() {
       </label>
 
       <ShortcutControl />
+
+      <ApiKeySettings />
 
       <CaptureSettings />
 

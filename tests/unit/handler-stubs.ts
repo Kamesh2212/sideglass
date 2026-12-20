@@ -2,6 +2,11 @@ import type { Handlers } from '../../src/shared/ipc';
 
 const captureStatus = { requested: false, active: false, support: 'excluded', lastSelfTest: null } as const;
 
+const credentialsStatus = {
+  storage: 'ok',
+  providers: { openai: { state: 'missing', last4: null }, anthropic: { state: 'missing', last4: null } },
+} as const;
+
 /** Handlers for channels a test does not care about. */
 export const otherHandlerStubs: Pick<
   Handlers,
@@ -13,6 +18,10 @@ export const otherHandlerStubs: Pick<
   | 'capture:get-status'
   | 'capture:set-enabled'
   | 'capture:self-test'
+  | 'credentials:status'
+  | 'credentials:set'
+  | 'credentials:delete'
+  | 'credentials:reset'
 > = {
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
@@ -22,4 +31,8 @@ export const otherHandlerStubs: Pick<
   'capture:get-status': () => captureStatus,
   'capture:set-enabled': () => captureStatus,
   'capture:self-test': () => captureStatus,
+  'credentials:status': () => credentialsStatus,
+  'credentials:set': () => credentialsStatus,
+  'credentials:delete': () => credentialsStatus,
+  'credentials:reset': () => credentialsStatus,
 };
