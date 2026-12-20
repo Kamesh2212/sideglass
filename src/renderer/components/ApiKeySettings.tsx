@@ -18,7 +18,7 @@ function stateText(entry: ProviderKeyStatus): string {
 type CheckState = { state: 'idle' } | { state: 'checking' } | { state: 'ok' } | { state: 'failed'; message: string };
 
 function checkText(check: CheckState): string {
-  if (check.state === 'checking') return 'Checking the key�';
+  if (check.state === 'checking') return 'Checking the key…';
   if (check.state === 'ok') return 'Key works';
   if (check.state === 'failed') return check.message;
   return '';
