@@ -22,6 +22,7 @@ function subscribe<N extends EventName>(name: N, listener: (payload: EventPayloa
 const api: SideglassApi = {
   app: {
     info: () => invoke('app:info', undefined),
+    openExternal: (url) => invoke('app:openExternal', { url }),
   },
   settings: {
     get: () => invoke('settings:get', undefined),

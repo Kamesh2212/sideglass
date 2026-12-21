@@ -10,6 +10,7 @@ const credentialsStatus = {
 /** Handlers for channels a test does not care about. */
 export const otherHandlerStubs: Pick<
   Handlers,
+  | 'app:openExternal'
   | 'window:hide'
   | 'window:minimise'
   | 'shortcut:get-status'
@@ -31,6 +32,7 @@ export const otherHandlerStubs: Pick<
   | 'conversations:get'
   | 'conversations:latest'
 > = {
+  'app:openExternal': () => undefined,
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
   'shortcut:get-status': () => ({ accelerator: 'Control+Space', registered: true }),

@@ -44,6 +44,8 @@ export type ShortcutStatus = z.infer<typeof ShortcutStatusSchema>;
 
 export const contract = {
   'app:info': { request: z.undefined(), response: AppInfoSchema },
+  // Opens an https link in the default browser. Main re-checks the URL; the page is not trusted to have done so.
+  'app:openExternal': { request: z.strictObject({ url: z.string().max(10_000) }), response: z.undefined() },
   'settings:get': { request: z.undefined(), response: SettingsSchema },
   'settings:update': { request: RendererSettingsPatchSchema, response: SettingsSchema },
   'window:hide': { request: z.undefined(), response: z.undefined() },
@@ -106,6 +108,8 @@ export type Handlers = {
 export interface SideglassApi {
   app: {
     info(): Promise<Result<ResponseOf<'app:info'>>>;
+    /** Only `https:` links of at most 2048 characters open; anything else returns an error. */
+    openExternal(url: string): Promise<Result<undefined>>;
   };
   settings: {
     get(): Promise<Result<Settings>>;

@@ -98,12 +98,10 @@ describe('sender helpers', () => {
 
 describe('app:info handler', () => {
   it('reports name, version, electron and the Windows build', () => {
-    const handlers = createAppHandlers({
-      name: 'Sideglass',
-      version: '1.2.3',
-      electronVersion: '45.8.2',
-      osRelease: '10.0.26300',
-    });
+    const handlers = createAppHandlers(
+      { name: 'Sideglass', version: '1.2.3', electronVersion: '45.8.2', osRelease: '10.0.26300' },
+      () => undefined,
+    );
     expect(handlers['app:info'](undefined)).toEqual(info);
   });
 
