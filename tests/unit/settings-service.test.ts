@@ -158,6 +158,7 @@ describe('emitter', () => {
       'capture:status',
       'credentials:changed',
       'history:changed',
+      'chat:event',
     ]);
   });
 });

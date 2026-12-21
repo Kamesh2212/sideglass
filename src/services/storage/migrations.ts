@@ -63,4 +63,11 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT`);
     },
   },
+  {
+    version: 4,
+    name: 'message_stop_reason',
+    up(db) {
+      db.exec('ALTER TABLE messages ADD COLUMN stop_reason TEXT');
+    },
+  },
 ];

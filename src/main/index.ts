@@ -10,7 +10,6 @@ import {
   session,
   Tray,
 } from 'electron';
-import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -22,6 +21,7 @@ import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
+import { createChatHandlers } from './ipc/chat-handlers';
 import { createCredentialHandlers } from './ipc/credential-handlers';
 import { createHistoryHandlers, withHistoryRefresh } from './ipc/history-handlers';
 import { createModelHandlers } from './ipc/model-handlers';
@@ -33,21 +33,13 @@ import { createShortcutHandlers } from './ipc/shortcut-handlers';
 import { createWindowHandlers } from './ipc/window-handlers';
 import { applySecurity } from './security';
 import { createSettingsService } from './settings-service';
+import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
-import { createProviderKeys } from './provider-keys';
-import { createSafeStorageCipher } from './safe-storage-cipher';
 import { createTray, PLACEHOLDER_ICON_DATA_URL, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
-import { createAnthropicProvider } from '../services/ai/anthropic-provider';
-import { resolveEndpoints } from '../services/ai/endpoints';
-import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
-import { createOpenAIProvider } from '../services/ai/openai-provider';
-import { createCredentialStore } from '../services/credentials/credential-store';
-import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
+import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
-import { createHistoryKey } from '../services/storage/history-key';
-import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
 // Before anything can read them: the AI SDKs honour OPENAI_* and ANTHROPIC_* (address, headers, log level).
@@ -70,8 +62,8 @@ applySecurity(app);
 const allowedOrigin = (devServerUrl && originOf(devServerUrl)) || APP_ORIGIN;
 
 let database: DatabaseSync | null = null;
-/** Issue 08 sends and loads messages through this. Every call needs the history key, so it throws while locked. */
-let conversations: ConversationRepository | null = null;
+/** For `before-quit`, which runs outside the start-up function. */
+let chatService: ChatService | null = null;
 let windows: WindowManager | null = null;
 let tray: TrayHandle | null = null;
 /** A second launch can arrive before the window exists; it is shown as soon as it does. */
@@ -108,47 +100,21 @@ void app.whenReady().then(() => {
     createSettingsRepository(database, { now: Date.now, onInvalid: () => undefined }),
   );
   const emit = createEmitter(() => windows?.getWindow()?.webContents);
-  // Filled in below; a key saved before then (impossible: no handler exists yet) would have nothing to clear.
-  let models: ModelCatalog | null = null;
-  // Issue 07 needs the credential store too, so it has its own variable.
-  const credentialStore = createCredentialStore({
-    filePath: path.join(app.getPath('userData'), 'credentials.json'),
-    cipher: createSafeStorageCipher(safeStorage),
-    now: Date.now,
+  const {
+    providerKeys,
+    history,
+    models: modelCatalog,
+    chat,
+  } = createServices({
+    database,
+    userDataPath: app.getPath('userData'),
+    isPackaged: app.isPackaged,
+    env: process.env,
+    safeStorage,
+    settings,
+    emit,
   });
-  // `providerKeys.getKey` is for the AI code in this process; no handler may expose it.
-  const providerKeys = createProviderKeys(credentialStore, {
-    onKeyChanged: (provider) => models?.invalidate(provider),
-  });
-  const history = createHistoryKey({ store: credentialStore, db: database });
-  conversations = createConversationRepository({
-    db: database,
-    cipher: () => history.cipher(),
-    now: Date.now,
-    newId: randomUUID,
-  });
-  try {
-    conversations.failInterrupted(); // needs no key, so it also runs while the history is locked
-  } catch {
-    // Not fatal: the rows stay as they are and are fixed at the next start.
-  }
-  // Start-up does not wait for this: `history:status` awaits it.
-  // `open()` never rejects, and its database errors (also after quitting) are caught inside it.
-  void history.open();
-  const endpoints = resolveEndpoints({ isPackaged: app.isPackaged, env: process.env });
-  const aiProviders = {
-    openai: createOpenAIProvider({ getKey: () => providerKeys.getKey('openai'), endpoint: endpoints.openai }),
-    anthropic: createAnthropicProvider({
-      getKey: () => providerKeys.getKey('anthropic'),
-      endpoint: endpoints.anthropic,
-    }),
-  };
-  models = createModelCatalog({
-    providers: aiProviders,
-    cache: createModelCacheRepository(database),
-    now: Date.now,
-  });
-  const modelCatalog = models;
+  chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
 
   const shortcuts = createShortcutManager({
@@ -202,8 +168,19 @@ void app.whenReady().then(() => {
         withHistoryRefresh(providerKeys, history, (state) => emit('history:changed', state)),
         (status) => emit('credentials:changed', status),
       ),
-      ...createHistoryHandlers(history, (state) => emit('history:changed', state)),
+      // The history is cleared only after every running reply is forgotten, so none of them writes into it.
+      ...createHistoryHandlers(
+        {
+          ...history,
+          clear: () => {
+            chat.abandonAll();
+            return history.clear();
+          },
+        },
+        (state) => emit('history:changed', state),
+      ),
       ...createModelHandlers(modelCatalog),
+      ...createChatHandlers(chat),
     },
     (event) =>
       isTrustedFrame(
@@ -228,7 +205,11 @@ void app.whenReady().then(() => {
   app.on('will-quit', () => shortcuts.stop());
 });
 
-app.on('before-quit', () => windows?.markQuitting());
+// Replies still running are saved as `stopped` before the database closes; nothing is written after this.
+app.on('before-quit', () => {
+  windows?.markQuitting();
+  chatService?.shutdown();
+});
 
 app.on('will-quit', () => {
   tray?.destroy();
@@ -239,7 +220,7 @@ app.on('will-quit', () => {
     // Already closed.
   }
   database = null;
-  conversations = null;
+  chatService = null;
 });
 
 // Closing the window only hides it; the tray keeps the app alive. Quit is in the tray menu.

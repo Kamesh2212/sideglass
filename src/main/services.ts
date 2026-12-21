@@ -1,0 +1,88 @@
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { createAnthropicProvider } from '../services/ai/anthropic-provider';
+import { resolveEndpoints } from '../services/ai/endpoints';
+import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
+import { createOpenAIProvider } from '../services/ai/openai-provider';
+import { createChatService, type ChatService } from '../services/chat/chat-service';
+import { createCredentialStore } from '../services/credentials/credential-store';
+import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
+import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
+import { createModelCacheRepository } from '../services/storage/model-cache-repository';
+import type { ChatEvent } from '../shared/chat';
+import { createProviderKeys, type ProviderKeys } from './provider-keys';
+import { createSafeStorageCipher } from './safe-storage-cipher';
+import type { SettingsService } from './settings-service';
+
+export interface ServicesOptions {
+  database: DatabaseSync;
+  userDataPath: string;
+  isPackaged: boolean;
+  env: Record<string, string | undefined>;
+  safeStorage: Parameters<typeof createSafeStorageCipher>[0];
+  settings: SettingsService;
+  emit: (name: 'chat:event', payload: ChatEvent) => void;
+}
+
+export interface Services {
+  /** `getKey` is for the AI code in this process; no handler may expose it. */
+  providerKeys: ProviderKeys;
+  history: HistoryKey;
+  conversations: ConversationRepository;
+  models: ModelCatalog;
+  chat: ChatService;
+}
+
+/** Creates the credential, history, AI and chat services, in the order they need each other. */
+export function createServices(options: ServicesOptions): Services {
+  const { database, settings } = options;
+  // Filled in below; a key saved before then (impossible: no handler exists yet) would have nothing to clear.
+  let models: ModelCatalog | null = null;
+  const credentialStore = createCredentialStore({
+    filePath: path.join(options.userDataPath, 'credentials.json'),
+    cipher: createSafeStorageCipher(options.safeStorage),
+    now: Date.now,
+  });
+  const providerKeys = createProviderKeys(credentialStore, {
+    onKeyChanged: (provider) => models?.invalidate(provider),
+  });
+  const history = createHistoryKey({ store: credentialStore, db: database });
+  const conversations = createConversationRepository({
+    db: database,
+    cipher: () => history.cipher(),
+    now: Date.now,
+    newId: randomUUID,
+  });
+  try {
+    conversations.failInterrupted(); // needs no key, so it also runs while the history is locked
+  } catch {
+    // Not fatal: the rows stay as they are and are fixed at the next start.
+  }
+  // Start-up does not wait for this: `history:status` awaits it.
+  // `open()` never rejects, and its database errors (also after quitting) are caught inside it.
+  void history.open();
+  const endpoints = resolveEndpoints({ isPackaged: options.isPackaged, env: options.env });
+  const aiProviders = {
+    openai: createOpenAIProvider({ getKey: () => providerKeys.getKey('openai'), endpoint: endpoints.openai }),
+    anthropic: createAnthropicProvider({
+      getKey: () => providerKeys.getKey('anthropic'),
+      endpoint: endpoints.anthropic,
+    }),
+  };
+  const catalog = createModelCatalog({
+    providers: aiProviders,
+    cache: createModelCacheRepository(database),
+    now: Date.now,
+  });
+  models = catalog;
+  const chat = createChatService({
+    repository: conversations,
+    providers: aiProviders,
+    limitsOf: (provider, model) => catalog.find(provider, model),
+    settings,
+    emit: options.emit,
+    now: Date.now,
+  });
+  return { providerKeys, history, conversations, models: catalog, chat };
+}

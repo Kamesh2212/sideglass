@@ -44,6 +44,7 @@ describe('settings repository (AC3)', () => {
       shortcut: 'Control+Space',
       captureProtection: false,
       windowBounds: null,
+      chatTarget: null,
     });
   });
 
@@ -127,6 +128,14 @@ describe('settings schemas', () => {
 
   it('a one-key patch parses to only that key (no defaults filled in)', () => {
     expect(SettingsPatchSchema.parse({ alwaysOnTop: false })).toEqual({ alwaysOnTop: false });
+  });
+
+  it('chatTarget is written by the main process only, and must name a known provider', () => {
+    const target = { provider: 'anthropic', model: 'claude-opus-5-5' };
+    expect(SettingsPatchSchema.safeParse({ chatTarget: target }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ chatTarget: null }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ chatTarget: { provider: 'other', model: 'x' } }).success).toBe(false);
+    expect(RendererSettingsPatchSchema.safeParse({ chatTarget: target }).success).toBe(false);
   });
 
   it('the renderer schema does not accept windowBounds', () => {

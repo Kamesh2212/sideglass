@@ -1,4 +1,19 @@
 import { z } from 'zod';
+import {
+  ChatEventSchema,
+  ChatRetryRequestSchema,
+  ChatSendRequestSchema,
+  ChatStartedSchema,
+  ChatStopRequestSchema,
+  ConversationsGetRequestSchema,
+  ConversationWithMessagesSchema,
+  type ChatEvent,
+  type ChatSendRequest,
+  type ChatRetryRequest,
+  type ChatStarted,
+  type ConversationWithMessages,
+} from './chat';
+import { MessageSchema, type Message } from './conversations';
 import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import {
@@ -53,6 +68,13 @@ export const contract = {
   'history:clear': { request: z.undefined(), response: HistoryStateSchema },
   // Never fails because of the provider: `error` inside the result says what went wrong and the list still has a model.
   'models:list': { request: ModelsListRequestSchema, response: ModelListSchema },
+  // The reply streams as `chat:event`; these return as soon as the messages are stored, before the request starts.
+  'chat:send': { request: ChatSendRequestSchema, response: ChatStartedSchema },
+  // Resolves with the stopped message once it is stored, or null when nothing was running.
+  'chat:stop': { request: ChatStopRequestSchema, response: MessageSchema.nullable() },
+  'chat:retry': { request: ChatRetryRequestSchema, response: ChatStartedSchema },
+  'conversations:get': { request: ConversationsGetRequestSchema, response: ConversationWithMessagesSchema },
+  'conversations:latest': { request: z.undefined(), response: ConversationWithMessagesSchema.nullable() },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -64,6 +86,7 @@ export const events = {
   'capture:status': CaptureStatusSchema,
   'credentials:changed': CredentialsStatusSchema,
   'history:changed': HistoryStateSchema,
+  'chat:event': ChatEventSchema,
 } as const;
 
 export type Events = typeof events;
@@ -125,5 +148,17 @@ export interface SideglassApi {
   models: {
     /** `refresh` skips a fresh cache and asks the provider, which also tells whether the key works. */
     list(provider: ProviderId, refresh?: boolean): Promise<Result<ModelList>>;
+  };
+  chat: {
+    /** Returns once the messages are stored; the reply arrives through `onEvent`. */
+    send(request: ChatSendRequest): Promise<Result<ChatStarted>>;
+    /** The stopped message, or null when no reply was running. */
+    stop(conversationId: string): Promise<Result<Message | null>>;
+    retry(request: ChatRetryRequest): Promise<Result<ChatStarted>>;
+    onEvent(listener: (event: ChatEvent) => void): () => void;
+  };
+  conversations: {
+    get(id: string): Promise<Result<ConversationWithMessages>>;
+    latest(): Promise<Result<ConversationWithMessages | null>>;
   };
 }

@@ -4,7 +4,13 @@ import path from 'node:path';
 import type { Settings } from '../../src/shared/settings';
 import { launchApp, makeUserData, quitApp, removeUserData } from './helpers';
 
-const DEFAULTS = { alwaysOnTop: true, shortcut: 'Control+Space', captureProtection: false, windowBounds: null };
+const DEFAULTS = {
+  alwaysOnTop: true,
+  shortcut: 'Control+Space',
+  captureProtection: false,
+  windowBounds: null,
+  chatTarget: null,
+};
 
 // The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.
 const strip = <T extends { ok: boolean; value?: unknown }>(r: T) =>

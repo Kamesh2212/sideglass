@@ -62,7 +62,18 @@ test('AC2: no Node in the page and no ipcRenderer exposed', async () => {
   expect(seen).toEqual({
     require: 'undefined',
     process: 'undefined',
-    bridge: ['app', 'settings', 'window', 'shortcut', 'capture', 'credentials', 'history', 'models'],
+    bridge: [
+      'app',
+      'settings',
+      'window',
+      'shortcut',
+      'capture',
+      'credentials',
+      'history',
+      'models',
+      'chat',
+      'conversations',
+    ],
     appKeys: ['info'],
   });
 });

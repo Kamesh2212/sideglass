@@ -278,3 +278,19 @@ describe('model catalog (AC4)', () => {
     expect(cache.get('openai')).toBeNull();
   });
 });
+
+describe('model catalog: find', () => {
+  it('reads the saved list only and never makes a request', async () => {
+    const { catalog } = makeCatalog();
+    expect(catalog.find('anthropic', 'claude-opus-5-5')).toBeNull();
+    await catalog.list('anthropic');
+    const callsBefore = calls.anthropic;
+    expect(catalog.find('anthropic', 'claude-opus-5-5')).toEqual(model('claude-opus-5-5'));
+    expect(catalog.find('anthropic', 'unknown')).toBeNull();
+    expect(catalog.find('openai', 'claude-opus-5-5')).toBeNull();
+    expect(calls.anthropic).toBe(callsBefore);
+    expect(calls.openai).toBe(0);
+    catalog.invalidate('anthropic');
+    expect(catalog.find('anthropic', 'claude-opus-5-5')).toBeNull();
+  });
+});
