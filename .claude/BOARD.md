@@ -1,6 +1,25 @@
 # Board
 Owned by the architect. Update after every change of state.
 
+## Resume here
+Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
+- **Paused by the user.** Start nothing until the user says to continue.
+- Last merged: issue 07 (encrypted conversation storage). `main` is clean; 481 unit and 46 e2e tests pass.
+- Active: issue 08, chat engine (`.claude/briefs/08.md`), stopped part-way by the pause. Branch
+  `worktree-agent-a79fbac30f7a71ef1` in `.claude/worktrees/agent-a79fbac30f7a71ef1`: two commits (migration 4, context
+  builder, `errorAction`, chat service) plus uncommitted, unreviewed work (`src/main/services.ts`,
+  `src/main/ipc/chat-handlers.ts`, edits to `index.ts`, `preload`, `shared/ipc.ts`, `handler-stubs.ts`). Its last note: a
+  chat-service test sent a third message while the second was still running; the fix belongs in the test.
+- To resume 08: start a developer session (Sonnet, medium) with `cwd` set to that worktree and `use_worktree` false. Tell it
+  to check the uncommitted files against the brief, finish steps 5 and 6, and run all checks. Review fully: chat code is
+  risky.
+- Next: 08b chat interface (`.claude/issues/08b.md`; no brief yet), then 09, 10, 11. Write brief 08b from the 08 report
+  (bridge functions, `chat:event` shapes, `errorAction`).
+- Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
+- Traps: `start_session` works only on a turn started by the user's own message; on report-started turns use an `Agent`
+  subagent with `isolation: worktree`. Save files as UTF-8 (one U+FFFD slipped in during 06). `cd` into a worktree moves
+  the shell: use `git -C` or a subshell.
+
 ## Active (at most one)
 - 08 / subagent of the architect chat, own worktree / Hard (Sonnet) / round 0
   **PAUSED by the user on 2026-12-20.** Do not resume until the user says so. Developer stopped part-way; its work is in
