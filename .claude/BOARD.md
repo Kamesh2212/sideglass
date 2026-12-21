@@ -3,16 +3,14 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 08 (chat engine), `ace21e6`. 570 unit (2 skipped) and 53 e2e tests pass. Nothing active.
-- Next: 08b chat interface. Brief ready at `.claude/briefs/08b.md`; user said not to start a developer yet (2026-12-21).
-  Plan when told: Sonnet high (security-sensitive Markdown + new IPC), own worktree. Bridge from 08 (`window.sideglass`, all `Result`):
-  `chat.send({conversationId|null, provider, model, text})` -> `{conversation, userMessage, assistantMessage, trimmed}`;
-  `chat.retry({conversationId, provider, model})` same shape, `userMessage: null`; `chat.stop(id)` -> stopped `Message`|null;
-  `chat.onEvent(fn)` -> unsubscribe; `conversations.get(id)` -> `{conversation, messages}`; `conversations.latest()` same|null.
-  `chat:event`: `{type:'delta', conversationId, messageId, offset, text}` (offset mismatch -> reload via `conversations.get`);
-  `{type:'finished', message}` once per reply, last, not after abandon/shutdown. New error code `busy`;
-  `errorAction`/`errorText` in `src/shared/chat.ts`. Settings default `chatTarget: null`.
-- Then 09, 10, 11.
+- Last merged: issue 08b (chat interface), `dce2297`. 699 unit (2 skipped) and 59 e2e tests pass. **Milestone 2 (chat)
+  is complete.** Nothing active.
+- Next: write brief 09 (conversation management, export, clear data; `.claude/issues/09.md`). Use `chat.abandon(id)`
+  before deleting a conversation (exists in chat-service). Store is `src/renderer/stores/chat-store.ts`, started in `App.tsx`.
+- Carry into 09 or 10: `trimmed` note is lost after restart (only known from send/retry); picker lists OpenAI first while
+  the default is Anthropic; no e2e for "Jump to latest" or the trimmed note; e2e stubs `shell.openExternal` by assigning
+  on Electron's `shell` in main (fragile). Anthropic SDK retries 429 twice: tests must script three.
+- Then 10, 11.
 - Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
 - Traps: `start_session` works only on a turn started by the user's own message; on report-started turns use an `Agent`
   subagent with `isolation: worktree`. Save files as UTF-8 (one U+FFFD slipped in during 06). `cd` into a worktree moves
@@ -22,7 +20,6 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 (none)
 
 ## Queue (top = next)
-08b Chat interface (then milestone 2): brief ready, waiting for the user's go
 09 Conversation management, export, clear data
 10 Diagnostics, hardening, V1 acceptance run
 11 Installer, icon, start with Windows
@@ -52,6 +49,9 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 - 08 / 1 / approved (full review of `index.ts` wiring): architect rerun: 570 unit and 53 e2e tests pass. `shutdown()` is sync
   on `before-quit`; the database closes in `will-quit`. `history.clear` calls `chat.abandonAll()` first. The "third message"
   test flake did not reproduce.
+- 08b / 1 / approved (full review of `Markdown.tsx`, `app:openExternal`, `chat-store` event holding): architect rerun: 699
+  unit and 59 e2e tests pass. Links are buttons calling the bridge; main re-validates `https:`. Accepted deviation: keyboard
+  retry tested on 429/stopped since 401 maps to Settings.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
@@ -63,6 +63,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 - 2026-12-20 Issue 06 merged.
 - 2026-12-20 Issue 07 merged.
 - 2026-12-21 Issue 08 merged.
+- 2026-12-21 Issue 08b merged. **Milestone 2, chat, is complete.**
 
 ## Notes
 - The app starts a developer chat only right after a message from the user. On turns started by a report, use a
