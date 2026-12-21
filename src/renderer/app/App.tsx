@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { TitleBar } from '../components/TitleBar';
+import { useChatStore } from '../stores/chat-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
@@ -13,11 +14,13 @@ export function App() {
   const shortcut = useSettingsStore((s) => s.shortcut);
 
   useEffect(() => useSettingsStore.getState().init(), []);
+  // Listens from the start, so a reply keeps arriving while Settings is open.
+  useEffect(() => useChatStore.getState().init(), []);
 
   useEffect(() => {
     const api = window.sideglass.window;
     const stopShown = api.onShown(() => {
-      // Put the keyboard in the main control of the current view (issue 08: the chat input).
+      // Put the keyboard in the main control of the current view (the chat input).
       document.getElementById('main-control')?.focus();
     });
     const stopSettings = api.onOpenSettings(() => show('settings'));
