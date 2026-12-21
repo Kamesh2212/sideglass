@@ -4,7 +4,8 @@ Owned by the architect. Update after every change of state.
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
 - Last merged: issue 08 (chat engine), `ace21e6`. 570 unit (2 skipped) and 53 e2e tests pass. Nothing active.
-- Next: write brief 08b chat interface (`.claude/issues/08b.md`). Bridge from 08 (`window.sideglass`, all `Result`):
+- Next: 08b chat interface. Brief ready at `.claude/briefs/08b.md`; user said not to start a developer yet (2026-12-21).
+  Plan when told: Sonnet high (security-sensitive Markdown + new IPC), own worktree. Bridge from 08 (`window.sideglass`, all `Result`):
   `chat.send({conversationId|null, provider, model, text})` -> `{conversation, userMessage, assistantMessage, trimmed}`;
   `chat.retry({conversationId, provider, model})` same shape, `userMessage: null`; `chat.stop(id)` -> stopped `Message`|null;
   `chat.onEvent(fn)` -> unsubscribe; `conversations.get(id)` -> `{conversation, messages}`; `conversations.latest()` same|null.
@@ -21,7 +22,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 (none)
 
 ## Queue (top = next)
-08b Chat interface (then milestone 2): brief not written yet
+08b Chat interface (then milestone 2): brief ready, waiting for the user's go
 09 Conversation management, export, clear data
 10 Diagnostics, hardening, V1 acceptance run
 11 Installer, icon, start with Windows
