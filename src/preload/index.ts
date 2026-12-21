@@ -61,6 +61,16 @@ const api: SideglassApi = {
   models: {
     list: (provider, refresh) => invoke('models:list', { provider, ...(refresh === undefined ? {} : { refresh }) }),
   },
+  chat: {
+    send: (request) => invoke('chat:send', request),
+    stop: (conversationId) => invoke('chat:stop', { conversationId }),
+    retry: (request) => invoke('chat:retry', request),
+    onEvent: (listener) => subscribe('chat:event', listener),
+  },
+  conversations: {
+    get: (id) => invoke('conversations:get', { id }),
+    latest: () => invoke('conversations:latest', undefined),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

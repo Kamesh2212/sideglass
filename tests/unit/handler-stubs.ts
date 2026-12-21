@@ -25,6 +25,11 @@ export const otherHandlerStubs: Pick<
   | 'models:list'
   | 'history:status'
   | 'history:clear'
+  | 'chat:send'
+  | 'chat:stop'
+  | 'chat:retry'
+  | 'conversations:get'
+  | 'conversations:latest'
 > = {
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
@@ -40,6 +45,17 @@ export const otherHandlerStubs: Pick<
   'credentials:reset': () => credentialsStatus,
   'history:status': () => ({ state: 'ready' }),
   'history:clear': () => ({ state: 'ready' }),
+  'chat:send': () => {
+    throw new Error('not used in this test');
+  },
+  'chat:stop': () => null,
+  'chat:retry': () => {
+    throw new Error('not used in this test');
+  },
+  'conversations:get': () => {
+    throw new Error('not used in this test');
+  },
+  'conversations:latest': () => null,
   'models:list': ({ provider }) => ({
     provider,
     models: [],
