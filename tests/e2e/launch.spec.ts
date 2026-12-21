@@ -32,7 +32,7 @@ test.afterAll(async () => {
 
 test('AC1/AC3: the page loads from app://sideglass/ and shows the app name', async () => {
   expect(page.url().startsWith('app://sideglass/')).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Sideglass' })).toBeVisible();
+  await expect(page.getByTestId('titlebar')).toContainText('Sideglass');
   const packaged = await app.evaluate(({ app: a }) => a.isPackaged);
   expect(packaged).toBe(false);
 });
@@ -74,7 +74,7 @@ test('AC2: no Node in the page and no ipcRenderer exposed', async () => {
       'chat',
       'conversations',
     ],
-    appKeys: ['info'],
+    appKeys: ['info', 'openExternal'],
   });
 });
 

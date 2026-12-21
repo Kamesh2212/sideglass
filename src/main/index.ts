@@ -8,6 +8,7 @@ import {
   protocol,
   safeStorage,
   session,
+  shell,
   Tray,
 } from 'electron';
 import os from 'node:os';
@@ -154,12 +155,15 @@ void app.whenReady().then(() => {
     ipcMain,
     contract,
     {
-      ...createAppHandlers({
-        name: app.getName(),
-        version: app.getVersion(),
-        electronVersion: process.versions.electron,
-        osRelease: os.release(),
-      }),
+      ...createAppHandlers(
+        {
+          name: app.getName(),
+          version: app.getVersion(),
+          electronVersion: process.versions.electron,
+          osRelease: os.release(),
+        },
+        (url) => shell.openExternal(url),
+      ),
       ...createSettingsHandlers(settings),
       ...createWindowHandlers({ hide: () => manager.hide(), minimise: () => manager.minimise() }),
       ...createShortcutHandlers(shortcuts),
