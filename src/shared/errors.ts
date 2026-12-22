@@ -31,6 +31,11 @@ export const ERROR_CODES = [
   'image_not_available',
   // Meeting notes (issue 19)
   'summary_invalid_output',
+  // Knowledge base (issue 20)
+  'knowledge_unsupported',
+  'knowledge_too_large',
+  'knowledge_unreadable',
+  'knowledge_limit',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',

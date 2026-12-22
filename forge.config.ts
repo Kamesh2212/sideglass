@@ -27,6 +27,7 @@ const config: ForgeConfig = {
       build: [
         { entry: 'src/main/index.ts', config: 'vite.main.config.mts', target: 'main' },
         { entry: 'src/preload/index.ts', config: 'vite.preload.config.mts', target: 'preload' },
+        { entry: 'src/main/knowledge-worker.ts', config: 'vite.knowledge-worker.config.mts', target: 'main' },
         { entry: 'src/capture/preload.ts', config: 'vite.capture-preload.config.mts', target: 'preload' },
       ],
       renderer: [
