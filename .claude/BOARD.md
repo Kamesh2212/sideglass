@@ -3,9 +3,9 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions, 15 detection, 16 live answers, 17 modes.
-  Last rerun: 1106 unit (2 skipped), 128 e2e, fuses ok. Active: 18 (see Active).
-- Next: review 18 when it reports, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
+- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions, 15 detection, 16 live answers, 17 modes, 18 screen context.
+  Last rerun: 1148 unit (2 skipped), 138 e2e, fuses ok. Active: 19 (see Active).
+- Next: review 19 when it reports, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
 - User asleep; said "keep working on issues one by one". Merge locally after review; never push unless asked.
 - Review routine: read report, check the risky file, `npx prettier --write .` in the worktree (CRLF noise), then
   `npm run check` and full `npm run test:e2e` there; merge --no-ff; board; remove worktree (folder delete often fails:
@@ -17,7 +17,7 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-- 18: session local_438235b3-87ab-4082-a45b-f4692477c698 (dev-18), Sonnet high (capture + provider image parts). Brief `.claude/briefs/18.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
@@ -28,6 +28,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 24 Automatic updates
 
 ## For the user
+- Try one real screen capture and one window capture (Settings > screen context on, Ctrl+Alt+S) (issue 18).
 - Try one real OpenAI key with a session (issue 13/14): confirms `gpt-transcribe` + server VAD.
 - Try the 8 shortcuts system-wide, real click-through over another app, and the 64 px bar at 100%/125% scale (issue 23).
 - Code signing needs a certificate from the user (issue 24).
@@ -69,6 +70,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 15 / 1 / approved (checked classifier quotes transcript as JSON strings, untrusted): architect rerun 981 unit, 112 e2e. Rules recall 0.96 / reject 0.98 on 93 cases. `complete()` built on `stream()`. OpenAI small model ids unconfirmed (falls back to chat model). Zustand: selectors must not return new [] each render (blanked page once).
 - 16 / 1 / approved (two developers: dev-16 back end stopped at call limit, dev-16b UI+e2e; reviewed `answer-service.ts` launch/settle): architect rerun 1046 unit, 121 e2e. No e2e for Stop or compact growth; UI not looked at visually.
 - 17 / 1 / approved (checked clipboard permission: write-only, not the capture window): architect rerun 1106 unit, 128 e2e. Prompts now @2 with mode block in system text; built-in modes live in migration 8 (changes need a new migration). Fixed issue-16 Copy (clipboard was denied).
+- 18 / 1 / approved: architect rerun 1148 unit, 138 e2e. Real `desktopCapturer` + window hide/restore never exercised (test hook only); `askScreen` failure only logged. Images in memory 5 min, max 4.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
