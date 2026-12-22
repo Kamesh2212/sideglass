@@ -2,15 +2,20 @@
 Owned by the architect. Update after every change of state.
 
 ## Resume here
-Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 13 (transcription: OpenAI realtime `gpt-transcribe`, 16->24 kHz upsample, reconnect, `ws` 8.23.4). 884 unit (2 skipped), 96 e2e. Before it: 23, 12.
-- Next: milestone 3, issues 12-22 in order. Overnight: on report-started turns use `Agent` with `isolation: worktree` (start_session refused there). Merge locally after review; do not push.
-- Known: login item uses the versioned `app-x.y.z` exe path (breaks on update; fix with auto-update). Installer unsigned (SmartScreen warns).
-- Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
-- Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
-- Traps: `start_session` works only on a turn started by the user's own message; on report-started turns use an `Agent`
-  subagent with `isolation: worktree`. Save files as UTF-8 (one U+FFFD slipped in during 06). `cd` into a worktree moves
-  the shell: use `git -C` or a subshell.
+Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
+- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription.
+  Last rerun: 884 unit (2 skipped), 96 e2e, fuses ok. Active: 14 (see Active).
+- Next: review 14 (full review: migration, SessionManager, banner), merge, then write brief 15 from `.claude/issues/15.md`
+  and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
+- User asleep; said "keep working on issues one by one". Merge locally after review; never push unless asked.
+- Review routine: read report, check the risky file, `npx prettier --write .` in the worktree (CRLF noise), then
+  `npm run check` and full `npm run test:e2e` there; merge --no-ff; board; remove worktree (folder delete often fails:
+  harmless) and branch.
+- Traps: `start_session` works on user turns and on side-session event turns that follow; if refused use `Agent` with
+  `isolation: worktree`. Tell devs to fast-forward to local `main` first (worktrees were cut from an old base).
+  e2e must not use `--use-fake-ui-for-media-stream`. Save files as UTF-8.
+- Known: login item path breaks on update (fix in 24); installer unsigned; `trimmed` note lost after restart;
+  `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
 - 14: session local_7727fd08-2bfe-47b5-b8e3-18ae5bff338b (dev-14), Sonnet high (state machine, migration, broad UI). Brief `.claude/briefs/14.md`.
