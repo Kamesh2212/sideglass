@@ -5,6 +5,7 @@ export const ERROR_CODES = [
   'internal',
   'invalid_shortcut',
   'shortcut_unavailable',
+  'shortcut_conflict',
   'capture_failed',
   'encryption_unavailable',
   'credentials_damaged',

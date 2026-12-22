@@ -1,7 +1,20 @@
 import { BrowserWindow, nativeTheme, screen } from 'electron';
 import type { Emit } from './ipc/emit';
+import { clampOpacity } from '../shared/settings';
 import type { SettingsService } from './settings-service';
-import { MIN_SIZE, restoreBounds, toggleAction, windowBackground, type Rect } from './window-bounds';
+import {
+  barBounds,
+  boundsToSave,
+  COMPACT_HEIGHT,
+  fullBounds,
+  MIN_SIZE,
+  moveBounds,
+  restoreBounds,
+  toggleAction,
+  windowBackground,
+  type Direction,
+  type Rect,
+} from './window-bounds';
 
 const SAVE_DELAY_MS = 500;
 
@@ -17,6 +30,10 @@ export interface WindowManagerOptions {
   onCreated: (window: BrowserWindow) => void;
   /** Called when the window is hidden, loses focus or reloads (the shortcut manager re-registers then). */
   onLoseFocus: () => void;
+  /** Called after click-through was switched on or off (the page and the tray show it). */
+  onClickThroughChange: (on: boolean) => void;
+  /** Called after the window became a bar (true) or full size (false). */
+  onCollapsedChange: (collapsed: boolean) => void;
 }
 
 export interface WindowManager {
@@ -26,6 +43,15 @@ export interface WindowManager {
   hide(): void;
   toggle(): void;
   minimise(): void;
+  /** Moves the window one step (40 px), staying inside the work area. Does nothing while it is hidden. */
+  move(direction: Direction): void;
+  /** Mouse clicks pass to the window behind. Never stored: it is off at every start. */
+  setClickThrough(on: boolean): void;
+  toggleClickThrough(): void;
+  isClickThrough(): boolean;
+  /** Compact mode: full size (true) or the bar (false). Does nothing when compact mode is off. */
+  setExpanded(expanded: boolean): void;
+  isCollapsed(): boolean;
   /** Call on `before-quit` and on the window's `query-session-end`: closing then really closes. */
   markQuitting(): void;
   /** Saves the bounds now. */
@@ -65,12 +91,20 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
   let win: BrowserWindow | null = null;
   let quitting = false;
   let saveTimer: NodeJS.Timeout | null = null;
+  let clickThrough = false;
+  /** The height the window has when it is not a bar. Saved instead of the bar's height. */
+  let fullHeight = 0;
+  /** The window is a bar right now (the window itself, not the wish: see `applyLayout`). */
+  let bar = false;
+  /** Compact mode only: the page wants the full size. Starts as the bar, so the window never opens big and shrinks. */
+  let expanded = true;
 
   function saveBounds(): void {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     if (!win || win.isDestroyed() || win.isMinimized()) return;
-    const { x, y, width, height } = win.getBounds();
+    const { x, y, width, height } = boundsToSave(win.getBounds(), fullHeight, bar);
+    if (!bar) fullHeight = height;
     try {
       settings.update({ windowBounds: { x, y, width, height } });
     } catch {
@@ -102,8 +136,39 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     if (win && !win.isDestroyed()) win.setAlwaysOnTop(on, 'screen-saver');
   }
 
+  /** Percent to Electron's 0..1; the setting is already limited to 30..100. */
+  function applyOpacity(percent: number): void {
+    if (win && !win.isDestroyed()) win.setOpacity(clampOpacity(percent) / 100);
+  }
+
+  /** Makes the window a bar or full size, as compact mode and `expanded` ask. */
+  function applyLayout(): void {
+    if (!win || win.isDestroyed()) return;
+    const wantBar = settings.get().compactMode && !expanded;
+    if (wantBar === bar) return;
+    const current = win.getBounds();
+    if (wantBar) {
+      fullHeight = current.height;
+      // Set first: the resize events of the change below must save the full size.
+      bar = true;
+      win.setMinimumSize(MIN_SIZE.width, COMPACT_HEIGHT);
+      applyExactBounds(win, barBounds(current));
+    } else {
+      bar = false;
+      win.setMinimumSize(MIN_SIZE.width, MIN_SIZE.height);
+      applyExactBounds(win, fullBounds(current, fullHeight, screen.getAllDisplays(), screen.getPrimaryDisplay()));
+    }
+    options.onCollapsedChange(bar);
+  }
+
   settings.onChange((next, previous) => {
+    if (next.compactMode !== previous.compactMode) {
+      // Turning it on in Settings must not hide Settings: it shrinks when the page lets go of focus.
+      expanded = true;
+      applyLayout();
+    }
     if (next.alwaysOnTop !== previous.alwaysOnTop) applyAlwaysOnTop(next.alwaysOnTop);
+    if (next.opacity !== previous.opacity) applyOpacity(next.opacity);
   });
 
   return {
@@ -133,8 +198,12 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       });
       applyExactBounds(created, bounds);
       win = created;
+      fullHeight = bounds.height;
       options.onCreated(created);
       applyAlwaysOnTop(settings.get().alwaysOnTop);
+      applyOpacity(settings.get().opacity);
+      expanded = !settings.get().compactMode;
+      applyLayout();
 
       created.once('ready-to-show', () => {
         if (!options.startHidden) show();
@@ -174,6 +243,29 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     minimise() {
       if (win && !win.isDestroyed()) win.minimize();
     },
+    setClickThrough(on) {
+      if (on === clickThrough) return;
+      clickThrough = on;
+      // `forward` keeps mouse-move events coming to the page; clicks still pass through.
+      if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(on, on ? { forward: true } : undefined);
+      options.onClickThroughChange(on);
+    },
+    toggleClickThrough() {
+      this.setClickThrough(!clickThrough);
+    },
+    isClickThrough: () => clickThrough,
+    setExpanded(next) {
+      expanded = next;
+      applyLayout();
+    },
+    isCollapsed: () => bar,
+    move(direction) {
+      if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return;
+      const current = win.getBounds();
+      const next = moveBounds(current, direction, screen.getAllDisplays(), screen.getPrimaryDisplay());
+      // Not `setPosition`: at fractional display scales Windows then grows the window by a pixel or two.
+      if (next.x !== current.x || next.y !== current.y) applyExactBounds(win, next);
+    },
     markQuitting() {
       quitting = true;
       saveBounds();
@@ -182,7 +274,9 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     resetPosition() {
       if (!win || win.isDestroyed()) return;
       if (win.isMinimized()) win.restore();
-      applyExactBounds(win, restoreBounds(null, screen.getAllDisplays(), screen.getPrimaryDisplay()));
+      const target = restoreBounds(null, screen.getAllDisplays(), screen.getPrimaryDisplay());
+      fullHeight = target.height;
+      applyExactBounds(win, bar ? barBounds(target) : target);
     },
   };
 }

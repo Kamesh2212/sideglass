@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { shortcutFromKeyEvent } from '../../shared/shortcut';
+import { shortcutFromKeyEvent, SHORTCUT_LABELS, type ShortcutName } from '../../shared/shortcut';
 import { useSettingsStore } from '../stores/settings-store';
 
 const MODIFIER_CODES = /^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/;
 const NOT_ALLOWED =
   'That combination cannot be used. Hold Control, Alt or Windows and press a letter, number, F key, Space or an arrow.';
 
-export function ShortcutControl() {
-  const shortcut = useSettingsStore((s) => s.shortcut);
-  const shortcutError = useSettingsStore((s) => s.shortcutError);
+export function ShortcutControl({ name }: { name: ShortcutName }) {
+  const shortcut = useSettingsStore((s) => s.shortcuts?.[name] ?? null);
+  const shortcutError = useSettingsStore((s) => (s.shortcutError?.name === name ? s.shortcutError.message : null));
   const changeShortcut = useSettingsStore((s) => s.changeShortcut);
   const setShortcutError = useSettingsStore((s) => s.setShortcutError);
   const [recording, setRecording] = useState(false);
@@ -43,11 +43,11 @@ export function ShortcutControl() {
     if (MODIFIER_CODES.test(event.code)) return;
     const accelerator = shortcutFromKeyEvent(event.nativeEvent);
     if (!accelerator) {
-      setShortcutError(NOT_ALLOWED);
+      setShortcutError({ name, message: NOT_ALLOWED });
       return;
     }
     // On failure the old shortcut stays and the error shows; recording ends either way.
-    await changeShortcut(accelerator);
+    await changeShortcut(name, accelerator);
     end();
   }
 
@@ -55,11 +55,11 @@ export function ShortcutControl() {
     <div>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div id="shortcut-label" className="text-sm font-medium">
-            Show or hide shortcut
+          <div id={`shortcut-label-${name}`} className="text-sm font-medium">
+            {SHORTCUT_LABELS[name]}
           </div>
           <kbd
-            data-testid="shortcut-current"
+            data-testid={`shortcut-current-${name}`}
             className="mt-1 inline-block rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 font-mono text-xs dark:border-neutral-600 dark:bg-neutral-800"
           >
             {shortcut?.accelerator ?? '…'}
@@ -67,8 +67,9 @@ export function ShortcutControl() {
         </div>
         <button
           type="button"
-          data-testid="shortcut-change"
-          aria-describedby="shortcut-help"
+          data-testid={`shortcut-change-${name}`}
+          aria-labelledby={`shortcut-label-${name}`}
+          aria-describedby={`shortcut-help-${name}`}
           onClick={() => (recording ? end() : begin())}
           onKeyDown={(e) => void onKeyDown(e)}
           onBlur={end}
@@ -77,13 +78,13 @@ export function ShortcutControl() {
           {recording ? 'Press the new shortcut…' : 'Change'}
         </button>
       </div>
-      <p id="shortcut-help" className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+      <p id={`shortcut-help-${name}`} className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
         {recording
           ? 'Press a combination with Control, Alt or Windows. Escape cancels.'
           : 'Choose Change, then press the new combination.'}
       </p>
       {shortcutError && (
-        <p role="alert" data-testid="shortcut-error" className="mt-1 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" data-testid={`shortcut-error-${name}`} className="mt-1 text-sm text-red-700 dark:text-red-400">
           {shortcutError}
         </p>
       )}

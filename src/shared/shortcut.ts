@@ -1,4 +1,40 @@
 /** Pure shortcut parsing. Accelerators use Electron's names, in the order Control, Alt, Shift, Super, key. */
+import type { SettingKey } from './settings';
+
+/** Every global shortcut the app has. Each has one setting, a label and a default (in `DEFAULT_SETTINGS`). */
+export const SHORTCUT_NAMES = [
+  'toggleWindow',
+  'toggleClickThrough',
+  'moveUp',
+  'moveDown',
+  'moveLeft',
+  'moveRight',
+  'scrollUp',
+  'scrollDown',
+] as const;
+export type ShortcutName = (typeof SHORTCUT_NAMES)[number];
+
+export const SHORTCUT_SETTING = {
+  toggleWindow: 'shortcut',
+  toggleClickThrough: 'clickThroughShortcut',
+  moveUp: 'moveUpShortcut',
+  moveDown: 'moveDownShortcut',
+  moveLeft: 'moveLeftShortcut',
+  moveRight: 'moveRightShortcut',
+  scrollUp: 'scrollUpShortcut',
+  scrollDown: 'scrollDownShortcut',
+} as const satisfies Record<ShortcutName, SettingKey>;
+
+export const SHORTCUT_LABELS: Record<ShortcutName, string> = {
+  toggleWindow: 'Show or hide',
+  toggleClickThrough: 'Click-through on or off',
+  moveUp: 'Move window up',
+  moveDown: 'Move window down',
+  moveLeft: 'Move window left',
+  moveRight: 'Move window right',
+  scrollUp: 'Scroll answer up',
+  scrollDown: 'Scroll answer down',
+};
 
 const MODIFIER_ALIASES: Record<string, 'Control' | 'Alt' | 'Shift' | 'Super'> = {
   control: 'Control',

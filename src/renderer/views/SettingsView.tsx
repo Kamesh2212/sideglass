@@ -3,6 +3,8 @@ import { HistoryNotice } from '../components/HistoryNotice';
 import { DataSettings } from '../components/DataSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
+import { SHORTCUT_NAMES } from '../../shared/shortcut';
+import { MAX_OPACITY, MIN_OPACITY } from '../../shared/settings';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 
@@ -11,6 +13,8 @@ export function SettingsView() {
   const info = useSettingsStore((s) => s.info);
   const setAlwaysOnTop = useSettingsStore((s) => s.setAlwaysOnTop);
   const setStartWithWindows = useSettingsStore((s) => s.setStartWithWindows);
+  const setOpacity = useSettingsStore((s) => s.setOpacity);
+  const setCompactMode = useSettingsStore((s) => s.setCompactMode);
   const show = useViewStore((s) => s.show);
   return (
     <div data-testid="settings-view" className="space-y-5 p-4">
@@ -61,7 +65,56 @@ export function SettingsView() {
         </span>
       </label>
 
-      <ShortcutControl />
+      <div>
+        <label htmlFor="opacity" className="flex items-center justify-between text-sm font-medium">
+          <span>Window opacity</span>
+          <output data-testid="opacity-value" htmlFor="opacity" className="font-mono text-xs">
+            {settings?.opacity ?? 100}%
+          </output>
+        </label>
+        <input
+          id="opacity"
+          type="range"
+          data-testid="opacity"
+          min={MIN_OPACITY}
+          max={MAX_OPACITY}
+          step={5}
+          className="mt-1 w-full accent-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          value={settings?.opacity ?? 100}
+          disabled={!settings}
+          onChange={(e) => void setOpacity(Number(e.target.value))}
+        />
+        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+          Down to {MIN_OPACITY}% so the text stays readable.
+        </p>
+      </div>
+
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="compact-mode"
+          className="mt-1 h-4 w-4 accent-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          checked={settings?.compactMode ?? false}
+          disabled={!settings}
+          onChange={(e) => void setCompactMode(e.target.checked)}
+        />
+        <span>
+          <span className="block text-sm font-medium">Compact bar</span>
+          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+            Shrink to a small bar until you focus it or a reply arrives.
+          </span>
+        </span>
+      </label>
+
+      <section aria-labelledby="shortcuts-heading" className="space-y-3">
+        <h2 id="shortcuts-heading" className="text-sm font-semibold">
+          Keyboard shortcuts
+        </h2>
+        {SHORTCUT_NAMES.map((name) => (
+          <ShortcutControl key={name} name={name} />
+        ))}
+      </section>
 
       <HistoryNotice />
 

@@ -1,3 +1,5 @@
+import { useChatStore } from '../stores/chat-store';
+import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { CaptureChip } from './CaptureChip';
 import { GearIcon, HideIcon, MinimiseIcon } from './icons';
@@ -7,15 +9,53 @@ const button =
   'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-700 ' +
   'dark:text-neutral-300 dark:hover:bg-neutral-700 dark:focus-visible:outline-blue-400';
 
-export function TitleBar() {
+/** "Control+Shift+Space" shown as "Ctrl+Shift+Space". */
+export function shortKeyLabel(accelerator: string): string {
+  return accelerator.replace(/^Control\b/, 'Ctrl').replace('+Control+', '+Ctrl+');
+}
+
+export function TitleBar({ slim = false }: { slim?: boolean }) {
+  const clickThrough = useSettingsStore((s) => s.clickThrough);
+  const clickThroughKey = useSettingsStore((s) => s.shortcuts?.toggleClickThrough.accelerator);
   const view = useViewStore((s) => s.view);
+  const running = useChatStore((s) => s.runningId !== null);
+  const capture = useSettingsStore((s) => s.capture);
   const show = useViewStore((s) => s.show);
+  if (slim) {
+    // The bar: one thin strip (still a drag area) above the composer. The whole window is 64 px high.
+    return (
+      <header
+        data-testid="titlebar"
+        className="titlebar flex h-5 shrink-0 items-center gap-2 overflow-hidden border-b border-neutral-200 bg-neutral-50 px-2 text-xs select-none dark:border-neutral-700 dark:bg-neutral-800"
+      >
+        <span className="font-semibold">Sideglass</span>
+        <span data-testid="compact-status" role="status" className="min-w-0 flex-1 truncate">
+          {running ? 'Replying�' : 'Ready'}
+        </span>
+        {clickThrough && (
+          <span data-testid="click-through-marker" className="font-medium text-amber-800 dark:text-amber-200">
+            Click-through on{clickThroughKey ? ` (${shortKeyLabel(clickThroughKey)})` : ''}
+          </span>
+        )}
+        {capture?.active && <span>Capture: hidden</span>}
+      </header>
+    );
+  }
   return (
     <header
       data-testid="titlebar"
       className="titlebar flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-neutral-200 bg-neutral-50 pr-1 pl-3 select-none dark:border-neutral-700 dark:bg-neutral-800"
     >
       <span className="text-sm font-semibold">Sideglass</span>
+      {clickThrough && (
+        <span
+          role="status"
+          data-testid="click-through-marker"
+          className="ml-2 rounded-full border border-amber-600 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-100"
+        >
+          Click-through on{clickThroughKey ? ` (${shortKeyLabel(clickThroughKey)})` : ''}
+        </span>
+      )}
       <div className="ml-auto">
         <CaptureChip />
       </div>

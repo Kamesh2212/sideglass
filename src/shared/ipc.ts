@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SHORTCUT_NAMES, type ShortcutName } from './shortcut';
 import {
   ChatEventSchema,
   ChatRetryRequestSchema,
@@ -61,6 +62,12 @@ export type AppInfo = z.infer<typeof AppInfoSchema>;
  */
 export const ShortcutStatusSchema = z.object({ accelerator: z.string(), registered: z.boolean() });
 export type ShortcutStatus = z.infer<typeof ShortcutStatusSchema>;
+export const ShortcutNameSchema = z.enum(SHORTCUT_NAMES);
+/** The state of every shortcut, by name. */
+export const ShortcutStatusesSchema = z.record(ShortcutNameSchema, ShortcutStatusSchema);
+export type ShortcutStatuses = z.infer<typeof ShortcutStatusesSchema>;
+export const ScrollEventSchema = z.strictObject({ direction: z.enum(['up', 'down']) });
+export type ScrollEvent = z.infer<typeof ScrollEventSchema>;
 
 export const contract = {
   'app:info': { request: z.undefined(), response: AppInfoSchema },
@@ -70,10 +77,17 @@ export const contract = {
   'settings:update': { request: RendererSettingsPatchSchema, response: SettingsSchema },
   'window:hide': { request: z.undefined(), response: z.undefined() },
   'window:minimise': { request: z.undefined(), response: z.undefined() },
-  'shortcut:get-status': { request: z.undefined(), response: ShortcutStatusSchema },
+  // Click-through is never stored: it is off at every start. The page only shows whether it is on.
+  // Compact mode: the page asks for the full size (a reply started, the window was focused) or the bar (Esc, idle).
+  // Does nothing unless the compact setting is on. `window:get-collapsed` says whether the window is a bar now.
+  'window:set-expanded': { request: z.strictObject({ expanded: z.boolean() }), response: z.undefined() },
+  'window:get-collapsed': { request: z.undefined(), response: z.boolean() },
+  'window:get-click-through': { request: z.undefined(), response: z.boolean() },
+  'shortcut:get-status': { request: z.undefined(), response: ShortcutStatusesSchema },
+  // Fails with `invalid_shortcut`, `shortcut_conflict` (another of ours has it) or `shortcut_unavailable`.
   'shortcut:change': {
-    request: z.strictObject({ accelerator: z.string().min(1).max(64) }),
-    response: ShortcutStatusSchema,
+    request: z.strictObject({ name: ShortcutNameSchema, accelerator: z.string().min(1).max(64) }),
+    response: ShortcutStatusesSchema,
   },
   'shortcut:set-recording': { request: z.strictObject({ active: z.boolean() }), response: z.undefined() },
   'capture:get-status': { request: z.undefined(), response: CaptureStatusSchema },
@@ -119,7 +133,12 @@ export const events = {
   'settings:changed': SettingsSchema,
   'window:shown': z.undefined(),
   'window:open-settings': z.undefined(),
-  'shortcut:status': ShortcutStatusSchema,
+  'shortcut:status': ShortcutStatusesSchema,
+  // A scroll shortcut was pressed: the page scrolls its answer area.
+  'window:scroll': ScrollEventSchema,
+  'window:click-through': z.boolean(),
+  // The window became a bar (true) or full size (false).
+  'window:collapsed': z.boolean(),
   'capture:status': CaptureStatusSchema,
   'credentials:changed': CredentialsStatusSchema,
   'history:changed': HistoryStateSchema,
@@ -160,16 +179,24 @@ export interface SideglassApi {
   window: {
     hide(): Promise<Result<undefined>>;
     minimise(): Promise<Result<undefined>>;
+    getClickThrough(): Promise<Result<boolean>>;
+    setExpanded(expanded: boolean): Promise<Result<undefined>>;
+    getCollapsed(): Promise<Result<boolean>>;
+    onCollapsed(listener: (collapsed: boolean) => void): () => void;
+    /** Fires when click-through is switched on or off (by its shortcut or the tray). */
+    onClickThrough(listener: (on: boolean) => void): () => void;
     /** Fires when the window is shown, so the page can focus its main control. */
     onShown(listener: () => void): () => void;
     /** Fires when the tray's Settings item is chosen. */
     onOpenSettings(listener: () => void): () => void;
+    /** Fires when a scroll shortcut is pressed. */
+    onScroll(listener: (event: ScrollEvent) => void): () => void;
   };
   shortcut: {
-    getStatus(): Promise<Result<ShortcutStatus>>;
-    change(accelerator: string): Promise<Result<ShortcutStatus>>;
+    getStatus(): Promise<Result<ShortcutStatuses>>;
+    change(name: ShortcutName, accelerator: string): Promise<Result<ShortcutStatuses>>;
     setRecording(active: boolean): Promise<Result<undefined>>;
-    onStatus(listener: (status: ShortcutStatus) => void): () => void;
+    onStatus(listener: (status: ShortcutStatuses) => void): () => void;
   };
   capture: {
     getStatus(): Promise<Result<CaptureStatus>>;
