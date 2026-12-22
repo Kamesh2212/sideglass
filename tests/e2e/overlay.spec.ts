@@ -26,6 +26,20 @@ test.afterEach(async () => {
 });
 
 const bounds = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getBounds());
+/** The window has its first place: the same bounds twice, one animation frame of the page apart. */
+async function settledBounds() {
+  let previous = JSON.stringify(await bounds());
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const now = JSON.stringify(await bounds());
+      const same = now === previous;
+      previous = now;
+      return same;
+    })
+    .toBe(true);
+  return bounds();
+}
 const opacity = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getOpacity());
 const press = (name: string) =>
   app.evaluate((_electron, n) => {
@@ -147,23 +161,28 @@ test('AC3: the move shortcuts move by 40 px and never leave the work area', asyn
       const b = BrowserWindow.getAllWindows()[0]!.getBounds();
       return screen.getDisplayMatching(b).workArea;
     });
-  const start = await bounds();
+  const start = await settledBounds();
   await press('moveRight');
-  expect(await bounds()).toEqual({ ...start, x: start.x + 40 });
+  await expect.poll(bounds).toEqual({ ...start, x: start.x + 40 });
   await press('moveDown');
-  expect(await bounds()).toEqual({ ...start, x: start.x + 40, y: start.y + 40 });
+  await expect.poll(bounds).toEqual({ ...start, x: start.x + 40, y: start.y + 40 });
   await press('moveLeft');
   await press('moveUp');
-  expect(await bounds()).toEqual(start);
+  await expect.poll(bounds).toEqual(start);
 
   const a = await area();
   for (const name of ['moveUp', 'moveLeft']) for (let i = 0; i < 60; i++) await press(name);
+  await expect.poll(bounds).toMatchObject({ x: a.x, y: a.y });
   const topLeft = await bounds();
-  expect(topLeft.x).toBe(a.x);
-  expect(topLeft.y).toBe(a.y);
   expect(topLeft.width).toBe(start.width);
   expect(topLeft.height).toBe(start.height);
   for (const name of ['moveDown', 'moveRight']) for (let i = 0; i < 80; i++) await press(name);
+  await expect
+    .poll(async () => {
+      const b = await bounds();
+      return [b.x + b.width, b.y + b.height];
+    })
+    .toEqual([a.x + a.width, a.y + a.height]);
   const bottomRight = await bounds();
   expect(bottomRight.x).toBe(a.x + a.width - bottomRight.width);
   expect(bottomRight.y).toBe(a.y + a.height - bottomRight.height);
@@ -263,16 +282,16 @@ test('AC5: compact bar shrinks, grows when a reply streams, and keeps the full s
     await window.sideglass.history.status();
     await window.sideglass.credentials.set('anthropic', key);
   }, 'sk-ant-test-e2e-overlay-0002');
-  const full = await bounds();
+  const full = await settledBounds();
   expect(full.height).toBeGreaterThan(300);
   await update({ compactMode: true });
   // Turning it on does not hide the window you are working in.
-  expect((await bounds()).height).toBe(full.height);
+  await expect.poll(async () => (await bounds()).height).toBe(full.height);
 
   await page.evaluate(() => window.sideglass.window.setExpanded(false));
   await expect.poll(async () => (await bounds()).height).toBeLessThanOrEqual(66);
-  expect((await bounds()).height).toBeGreaterThanOrEqual(62);
-  expect((await bounds()).width).toBe(full.width);
+  await expect.poll(async () => (await bounds()).height).toBeGreaterThanOrEqual(62);
+  await expect.poll(async () => (await bounds()).width).toBe(full.width);
   await expect(page.getByTestId('compact-status')).toHaveText('Ready');
   await expect(page.getByTestId('composer')).toBeVisible();
   await expect(page.getByTestId('open-conversations')).not.toBeInViewport();
@@ -314,8 +333,8 @@ test('AC5: compact bar shrinks, grows when a reply streams, and keeps the full s
   // After a restart the window opens as the bar, and the saved size is still the full one.
   await expect.poll(() => savedBounds()?.height).toBe(full.height);
   await restart();
-  expect((await bounds()).height).toBeLessThanOrEqual(66);
-  expect(savedBounds()?.height).toBe(full.height);
+  await expect.poll(async () => (await bounds()).height).toBeLessThanOrEqual(66);
+  await expect.poll(() => savedBounds()?.height).toBe(full.height);
   await page.evaluate(() => window.sideglass.window.setExpanded(true));
   await expect.poll(async () => (await bounds()).height).toBe(full.height);
 

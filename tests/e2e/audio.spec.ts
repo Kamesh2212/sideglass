@@ -37,6 +37,14 @@ const readProbe = async () =>
     metrics: { processes: { type: string }[] }[];
   };
 
+/** The hidden capture window: waits until it is known to the test, loaded, and has its bridge (never a fixed time). */
+async function captureWindow(): Promise<Page> {
+  await expect.poll(() => app.windows().some((w) => w !== page), { timeout: 10_000 }).toBe(true);
+  const capture = app.windows().find((w) => w !== page)!;
+  await capture.waitForFunction(() => typeof (window as unknown as { audioBridge?: unknown }).audioBridge === 'object');
+  return capture;
+}
+
 async function launch(extraArgs: string[] = FAKE): Promise<void> {
   ({ app, page } = await launchApp(userData, { args: extraArgs, env: { SIDEGLASS_AUDIO_PROBE_FILE: probeFile() } }));
 }
@@ -146,7 +154,7 @@ test('AC3: a device that goes away sets the source to error, and start again rec
     };
   });
   expect(await start('microphone')).toMatchObject({ ok: true });
-  const capture = app.windows().find((w) => w !== page)!;
+  const capture = await captureWindow();
   await capture.evaluate(() => {
     for (const stream of (window as unknown as { __streams: MediaStream[] }).__streams)
       for (const track of stream.getAudioTracks()) {
@@ -182,7 +190,7 @@ test('listing microphones works without starting anything and leaves no window',
 test('the capture window is sandboxed and exposes only its three bridge functions', async () => {
   await launch();
   expect(await start('microphone')).toMatchObject({ ok: true });
-  const capture = app.windows().find((w) => w !== page)!;
+  const capture = await captureWindow();
   const seen = await capture.evaluate(() => ({
     require: typeof (globalThis as Record<string, unknown>).require,
     process: typeof (globalThis as Record<string, unknown>).process,
