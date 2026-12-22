@@ -127,3 +127,20 @@ export const IDLE_RUNTIME: SessionRuntime = Object.freeze({
   runningSince: null,
   error: null,
 });
+
+/** "You" for the microphone, "Others" for system audio, or the provider's own speaker label when it gave one. */
+export function speakerLabel(segment: Pick<SessionSegment, 'source' | 'speaker'>): string {
+  if (segment.speaker) return segment.speaker;
+  return segment.source === 'microphone' ? 'You' : 'Others';
+}
+
+/** `mm:ss`, or `h:mm:ss` from one hour on. */
+export function formatOffset(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const seconds = String(total % 60).padStart(2, '0');
+  const minutes = Math.floor(total / 60) % 60;
+  const hours = Math.floor(total / 3600);
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${String(minutes).padStart(2, '0')}:${seconds}`;
+}

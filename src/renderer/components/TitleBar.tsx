@@ -1,7 +1,10 @@
 import { useChatStore } from '../stores/chat-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
+import { isSessionActive, useSessionsStore } from '../stores/sessions-store';
 import { CaptureChip } from './CaptureChip';
+import { ListeningBanner } from './ListeningBanner';
+import { focusRing } from './chat/styles';
 import { GearIcon, HideIcon, MinimiseIcon } from './icons';
 
 const button =
@@ -21,6 +24,12 @@ export function TitleBar({ slim = false }: { slim?: boolean }) {
   const running = useChatStore((s) => s.runningId !== null);
   const capture = useSettingsStore((s) => s.capture);
   const show = useViewStore((s) => s.show);
+  const listening = useSessionsStore((s) => isSessionActive(s.runtime));
+  const starting = useSessionsStore((s) => s.runtime.state === 'starting');
+  const listen = async () => {
+    // A refused start leaves the view as it is: the notice shows where the user is.
+    if (await useSessionsStore.getState().start()) show('listening');
+  };
   if (slim) {
     // The bar: one thin strip (still a drag area) above the composer. The whole window is 64 px high.
     return (
@@ -29,9 +38,12 @@ export function TitleBar({ slim = false }: { slim?: boolean }) {
         className="titlebar flex h-5 shrink-0 items-center gap-2 overflow-hidden border-b border-neutral-200 bg-neutral-50 px-2 text-xs select-none dark:border-neutral-700 dark:bg-neutral-800"
       >
         <span className="font-semibold">Sideglass</span>
-        <span data-testid="compact-status" role="status" className="min-w-0 flex-1 truncate">
-          {running ? 'Replying�' : 'Ready'}
-        </span>
+        {listening && <ListeningBanner slim />}
+        {!listening && (
+          <span data-testid="compact-status" role="status" className="min-w-0 flex-1 truncate">
+            {running ? 'Replying�' : 'Ready'}
+          </span>
+        )}
         {clickThrough && (
           <span data-testid="click-through-marker" className="font-medium text-amber-800 dark:text-amber-200">
             Click-through on{clickThroughKey ? ` (${shortKeyLabel(clickThroughKey)})` : ''}
@@ -60,6 +72,17 @@ export function TitleBar({ slim = false }: { slim?: boolean }) {
         <CaptureChip />
       </div>
       <div className="flex items-center gap-0.5">
+        {!listening && (
+          <button
+            type="button"
+            data-testid="listen-button"
+            className={`no-drag mr-1 rounded border border-neutral-400 px-2.5 py-1 text-sm font-medium hover:bg-neutral-200 disabled:opacity-60 dark:border-neutral-500 dark:hover:bg-neutral-700 ${focusRing}`}
+            disabled={starting}
+            onClick={() => void listen()}
+          >
+            Listen
+          </button>
+        )}
         <button
           type="button"
           className={button}

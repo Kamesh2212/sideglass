@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type View = 'home' | 'settings' | 'conversations';
+export type View = 'home' | 'settings' | 'conversations' | 'listening';
 
 interface ViewState {
   view: View;
