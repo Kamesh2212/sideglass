@@ -38,7 +38,12 @@ interface SettingsState {
   updateDetection(
     patch: Pick<
       RendererSettingsPatch,
-      'detectionEnabled' | 'detectionTypes' | 'detectionMinConfidence' | 'detectionModel'
+      | 'detectionEnabled'
+      | 'detectionTypes'
+      | 'detectionMinConfidence'
+      | 'detectionModel'
+      | 'autoAnswer'
+      | 'contextSeconds'
     >,
   ): Promise<void>;
   changeShortcut(name: ShortcutName, accelerator: string): Promise<boolean>;

@@ -70,6 +70,8 @@ describe('settings repository (AC3)', () => {
       ],
       detectionMinConfidence: 0.6,
       detectionModel: null,
+      autoAnswer: false,
+      contextSeconds: 60,
     });
   });
 

@@ -25,6 +25,10 @@ export function clampOpacity(value: number): number {
   return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value)));
 }
 
+export const MIN_CONTEXT_SECONDS = 30;
+export const MAX_CONTEXT_SECONDS = 180;
+export const DEFAULT_CONTEXT_SECONDS = 60;
+
 const shortcutText = z.string().min(1).max(64);
 
 export const settingSchemas = {
@@ -62,6 +66,10 @@ export const settingSchemas = {
   detectionMinConfidence: z.number().min(0).max(1),
   /** The model for stage B. Null means automatic: the small model of the provider the chat uses. */
   detectionModel: z.strictObject({ provider: ProviderIdSchema, model: z.string().min(1).max(200) }).nullable(),
+  /** Live answers (issue 16). Only takes effect while detection is on: an accepted question then starts an answer. */
+  autoAnswer: z.boolean(),
+  /** How many seconds of transcript before a question go into the model's context. */
+  contextSeconds: z.number().int().min(MIN_CONTEXT_SECONDS).max(MAX_CONTEXT_SECONDS),
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -94,6 +102,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   detectionTypes: [...DEFAULT_SURFACED_TYPES],
   detectionMinConfidence: DEFAULT_MIN_CONFIDENCE,
   detectionModel: null,
+  autoAnswer: false,
+  contextSeconds: DEFAULT_CONTEXT_SECONDS,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -127,6 +137,8 @@ export const SettingsPatchSchema = z
     detectionTypes: settingSchemas.detectionTypes.optional(),
     detectionMinConfidence: settingSchemas.detectionMinConfidence.optional(),
     detectionModel: settingSchemas.detectionModel.optional(),
+    autoAnswer: settingSchemas.autoAnswer.optional(),
+    contextSeconds: settingSchemas.contextSeconds.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
@@ -150,6 +162,8 @@ export const RendererSettingsPatchSchema = z
     detectionTypes: settingSchemas.detectionTypes.optional(),
     detectionMinConfidence: settingSchemas.detectionMinConfidence.optional(),
     detectionModel: settingSchemas.detectionModel.optional(),
+    autoAnswer: settingSchemas.autoAnswer.optional(),
+    contextSeconds: settingSchemas.contextSeconds.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;
