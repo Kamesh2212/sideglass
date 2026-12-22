@@ -3,8 +3,9 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 10 (log, fuses, acceptance doc). 728 unit (2 skipped) and 71 e2e pass. 11 active (dev-11).
-- Next: write brief 11 (installer, icon, start with Windows; `.claude/issues/11.md`). `test:e2e` now packages and checks fuses first.
+- Last merged: issue 11 (Squirrel installer, icons, start with Windows). 736 unit (2 skipped) and 75 e2e pass. **All V1 issues merged.** Nothing active.
+- Next: nothing queued. Remaining V1 work is the user's manual steps M1-M6 in `docs/acceptance-v1.md`. Post-V1 ideas (click-through, images, voice, themes, auto-update) have no issues yet.
+- Known: login item uses the versioned `app-x.y.z` exe path (breaks on update; fix with auto-update). Installer unsigned (SmartScreen warns).
 - Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
 - Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
 - Traps: `start_session` works only on a turn started by the user's own message; on report-started turns use an `Agent`
@@ -12,12 +13,12 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-- 11: session local_5a34e067-e990-4386-9ac1-69e53c3998ac (dev-11), branch issue-11, Sonnet medium (standard packaging work). Brief `.claude/briefs/11.md`. User: "keep going and finish all the remaining issues one by one".
+(none)
 
 ## Queue (top = next)
 
 ## For the user
-- Manual steps M1-M5 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
+- Manual steps M1-M6 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
 - Review the "Model" decisions in DECISIONS.md.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
   Tests do not press system-wide keys or click the tray.
@@ -47,6 +48,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   retry tested on 429/stopped since 401 maps to Settings.
 - 09 / 1 / approved (reviewed `index.ts` clear-data wiring): architect rerun: 723 unit and 67 e2e pass. Delete is refused while locked.
 - 10 / 1 / approved (full review of `log.ts`): architect rerun: 728 unit and 71 e2e pass (one flake on first run), fuse check ok.
+- 11 / 1 / approved (reviewed Squirrel gate in `index.ts`): architect rerun: 736 unit and 75 e2e pass.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
