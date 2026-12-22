@@ -197,7 +197,7 @@ void app.whenReady().then(() => {
   captureWindow = captureWin;
   const audio = createAudioCaptureService({
     transport: captureWin,
-    onError: (source, code) => log.warn('audio', code, { ok: false, active: source === 'system' }),
+    onError: (_source, code) => log.warn('audio', code),
   });
   audio.onStatus((status) => emit('audio:status', status));
   startAudioProbe({ isPackaged: app.isPackaged, env: process.env, audio, getMetrics: () => app.getAppMetrics() });

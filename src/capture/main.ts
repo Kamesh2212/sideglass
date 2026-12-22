@@ -1,6 +1,7 @@
 // The hidden capture window's page. No UI. Turns microphone and system audio into 20 ms PCM16 frames for main.
 import type { AudioErrorCode, AudioSource } from '../shared/audio';
 import type { CaptureCommand, CaptureEvent } from './protocol';
+import { codeForErrorName } from './error-code';
 import workletUrl from './pcm-worklet.ts?worker&url';
 
 interface AudioBridge {
@@ -23,11 +24,8 @@ interface Running {
 const running = new Map<AudioSource, Running>();
 const bridge = window.audioBridge;
 
-function toCode(error: unknown): AudioErrorCode {
-  const name = error instanceof DOMException ? error.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'audio_permission_denied';
-  if (name === 'NotSupportedError' || name === 'TypeError') return 'audio_loopback_unsupported';
-  return 'audio_unavailable';
+function toCode(error: unknown, source: AudioSource): AudioErrorCode {
+  return codeForErrorName(error instanceof Error ? error.name : '', source);
 }
 
 async function openStream(source: AudioSource, deviceId?: string): Promise<MediaStream> {
@@ -48,7 +46,7 @@ async function openStream(source: AudioSource, deviceId?: string): Promise<Media
     track.stop();
     stream.removeTrack(track);
   });
-  if (stream.getAudioTracks().length === 0) throw new DOMException('no loopback audio', 'NotSupportedError');
+  if (stream.getAudioTracks().length === 0) throw new DOMException('no loopback audio', 'NoLoopbackError');
   return stream;
 }
 
@@ -124,5 +122,6 @@ bridge.onCommand((command) => {
         return reply(undefined, await listMicrophones());
     }
   };
-  run().catch((error: unknown) => reply(toCode(error)));
+  const source = 'source' in command ? command.source : 'microphone';
+  run().catch((error: unknown) => reply(toCode(error, source)));
 });
