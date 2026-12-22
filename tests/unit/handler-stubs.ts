@@ -88,6 +88,7 @@ export const otherHandlerStubs: Pick<
   | 'knowledge:delete'
   | 'knowledge:preview'
   | 'search:query'
+  | 'theme:get'
   | 'modes:list'
   | 'modes:create'
   | 'modes:update'
@@ -184,6 +185,7 @@ export const otherHandlerStubs: Pick<
   'knowledge:delete': () => null,
   'knowledge:preview': () => ({ preview: '', note: null }),
   'search:query': () => [],
+  'theme:get': () => 'light',
   'notes:generate': () => {
     throw new Error('not used in this test');
   },

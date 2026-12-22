@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   protocol,
   safeStorage,
   session,
@@ -47,6 +48,8 @@ import { createChatHandlers } from './ipc/chat-handlers';
 import { createConversationHandlers } from './ipc/conversation-handlers';
 import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
+import { createThemeHandlers } from './ipc/theme-handlers';
+import { createThemeService } from './theme-service';
 import { createSearchHandlers } from './ipc/search-handlers';
 import { createHistoryHandlers, withHistoryRefresh } from './ipc/history-handlers';
 import { createModelHandlers } from './ipc/model-handlers';
@@ -237,6 +240,12 @@ void app.whenReady().then(() => {
   });
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
+  const themeService = createThemeService({
+    native: nativeTheme,
+    theme: () => settings.get().theme,
+    onSettingChange: (listener) => void settings.onChange((next, previous) => listener(next.theme, previous.theme)),
+    emit: (resolved) => emit('theme:changed', resolved),
+  });
 
   const shortcutActions = {
     toggleWindow: () => windows?.toggle(),
@@ -592,6 +601,7 @@ void app.whenReady().then(() => {
         model: () => detectionModel(true),
       }),
       ...createNotesHandlers({ service: notes, ensureReady: () => void history.cipher() }),
+      ...createThemeHandlers(themeService),
       ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({
         service: knowledgeService,
@@ -723,6 +733,7 @@ void app.whenReady().then(() => {
       shortcutActions: shortcutActions,
       trayMenu: () => buildTrayMenuTemplate(trayActions),
       trayTooltip: () => tray?.getTooltip() ?? '',
+      setSystemTheme: (dark) => themeService.setSystemOverride(dark),
       ...(testScreen ? { screen: testScreen } : {}),
       ...(testKnowledge ? { knowledge: testKnowledge } : {}),
     },

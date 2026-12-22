@@ -18,6 +18,7 @@ import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useSessionsStore } from '../stores/sessions-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useScreenStore } from '../stores/screen-store';
+import { useThemeStore } from '../stores/theme-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
 import { ConversationsView } from '../views/ConversationsView';
@@ -36,6 +37,7 @@ export function App() {
   const failed = SHORTCUT_NAMES.filter((name) => shortcuts && !shortcuts[name].registered);
 
   useEffect(() => useSettingsStore.getState().init(), []);
+  useEffect(() => useThemeStore.getState().init(), []);
   // Keeps the list of conversations current, and closes the open one when it was deleted.
   useEffect(() => useConversationsStore.getState().init(), []);
   useEffect(() => useSessionHistoryStore.getState().init(), []);
@@ -79,7 +81,7 @@ export function App() {
   }, [show]);
 
   return (
-    <div className="flex h-screen flex-col bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
+    <div className="flex h-screen flex-col bg-(--sg-bg) text-(--sg-fg)">
       <TitleBar slim={collapsed} />
       {!collapsed && <ListeningBanner />}
       {view !== 'listening' && !collapsed && <ListenNotice />}

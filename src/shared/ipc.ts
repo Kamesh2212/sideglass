@@ -26,6 +26,7 @@ import {
   type ExportResult,
   type Message,
 } from './conversations';
+import { ResolvedThemeSchema, type ResolvedTheme } from './theme';
 import { SearchRequestSchema, SearchResultSchema, type SearchRequest, type SearchResult } from './search';
 import { DetectedEventSchema, type DetectedEvent } from './detection';
 import {
@@ -245,6 +246,8 @@ export const contract = {
   // `failed` or `no_text` and a code. Fails with `knowledge_limit` (200 items) or `history_locked`. Every change also
   // arrives as `knowledge:changed`.
   // Issue 21: the index lives in main, in memory; `history_locked` while the history is locked.
+  // The colours now in use: `dark` or `light`, after the setting and Windows have been taken into account.
+  'theme:get': { request: z.undefined(), response: ResolvedThemeSchema },
   'search:query': { request: SearchRequestSchema, response: z.array(SearchResultSchema) },
   'knowledge:add': { request: z.undefined(), response: KnowledgeAddResultSchema },
   'knowledge:addNote': { request: KnowledgeAddNoteRequestSchema, response: KnowledgeItemSchema },
@@ -336,6 +339,8 @@ export const events = {
   'answers:finished': AnswerFinishedEventSchema,
   // A knowledge item was added, changed or deleted, or all data was cleared. The page reloads the list.
   'knowledge:changed': z.undefined(),
+  // The colours in use changed: the setting, or Windows when the setting is `system`.
+  'theme:changed': ResolvedThemeSchema,
   // A mode was created, changed, deleted or duplicated, or all data was cleared. The page reloads the list.
   'modes:changed': z.undefined(),
   // A capture is being taken (`capturing`) or is over (`idle`).
@@ -478,6 +483,10 @@ export interface SideglassApi {
     update(request: NotesUpdateRequest): Promise<Result<NotesRecord>>;
     onState(listener: (state: NotesState) => void): () => void;
     onUpdated(listener: (record: NotesRecord) => void): () => void;
+  };
+  theme: {
+    get(): Promise<Result<ResolvedTheme>>;
+    onChanged(listener: (theme: ResolvedTheme) => void): () => void;
   };
   search: {
     query(request: SearchRequest): Promise<Result<SearchResult[]>>;

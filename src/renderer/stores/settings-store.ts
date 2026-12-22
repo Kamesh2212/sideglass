@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { CaptureStatus } from '../../shared/capture';
 import type { AppInfo, ShortcutStatuses } from '../../shared/ipc';
 import type { ShortcutName } from '../../shared/shortcut';
-import type { RendererSettingsPatch, Settings } from '../../shared/settings';
+import type { RendererSettingsPatch, Settings, Theme } from '../../shared/settings';
 
 interface SettingsState {
   settings: Settings | null;
@@ -27,6 +27,7 @@ interface SettingsState {
   setStartWithWindows(on: boolean): Promise<void>;
   setOpacity(percent: number): Promise<void>;
   setCompactMode(on: boolean): Promise<void>;
+  setTheme(theme: Theme): Promise<void>;
   /** The Listening section: sources, microphone, retention. */
   updateListening(
     patch: Pick<
@@ -121,6 +122,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async setOpacity(percent) {
     const result = await window.sideglass.settings.update({ opacity: percent });
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async setTheme(theme) {
+    const result = await window.sideglass.settings.update({ theme });
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

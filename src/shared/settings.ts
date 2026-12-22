@@ -26,6 +26,11 @@ export function clampOpacity(value: number): number {
   return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value)));
 }
 
+/** Issue 21: `system` follows Windows. */
+export const THEMES = ['system', 'dark', 'light'] as const;
+export const ThemeSchema = z.enum(THEMES);
+export type Theme = z.infer<typeof ThemeSchema>;
+
 export const MIN_CONTEXT_SECONDS = 30;
 export const MAX_CONTEXT_SECONDS = 180;
 export const DEFAULT_CONTEXT_SECONDS = 60;
@@ -79,6 +84,8 @@ export const settingSchemas = {
   askScreenShortcut: shortcutText,
   /** Meeting notes (issue 19): write the notes when the user stops a session. Off by default: nothing is sent unasked. */
   summarizeOnStop: z.boolean(),
+  /** The colours of the window (issue 21). */
+  theme: ThemeSchema,
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -117,6 +124,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   screenContext: false,
   askScreenShortcut: 'Control+Alt+S',
   summarizeOnStop: false,
+  theme: 'system',
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -155,6 +163,7 @@ export const SettingsPatchSchema = z
     selectedModeId: settingSchemas.selectedModeId.optional(),
     screenContext: settingSchemas.screenContext.optional(),
     summarizeOnStop: settingSchemas.summarizeOnStop.optional(),
+    theme: settingSchemas.theme.optional(),
     askScreenShortcut: settingSchemas.askScreenShortcut.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
@@ -184,6 +193,7 @@ export const RendererSettingsPatchSchema = z
     selectedModeId: settingSchemas.selectedModeId.optional(),
     screenContext: settingSchemas.screenContext.optional(),
     summarizeOnStop: settingSchemas.summarizeOnStop.optional(),
+    theme: settingSchemas.theme.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

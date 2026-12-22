@@ -177,6 +177,7 @@ describe('emitter', () => {
       'answers:delta',
       'answers:finished',
       'knowledge:changed',
+      'theme:changed',
       'modes:changed',
       'screen:state',
       'screen:captured',
