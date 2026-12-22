@@ -69,3 +69,25 @@ export const MessagePatchSchema = z.strictObject({
   stopReason: StopReasonSchema.nullable().optional(),
 });
 export type MessagePatch = z.infer<typeof MessagePatchSchema>;
+
+const ConversationIdSchema = z.string().min(1).max(100);
+
+export const ConversationsRenameRequestSchema = z.strictObject({
+  id: ConversationIdSchema,
+  // Trimmed first, so a title of spaces is refused as empty.
+  title: z
+    .string()
+    .trim()
+    .min(1, 'The title cannot be empty.')
+    .max(MAX_TITLE_LENGTH, 'The title is too long (200 characters at most).'),
+});
+export const ConversationsDeleteRequestSchema = z.strictObject({ id: ConversationIdSchema });
+export const EXPORT_FORMATS = ['markdown', 'json'] as const;
+export const ExportFormatSchema = z.enum(EXPORT_FORMATS);
+export type ExportFormat = z.infer<typeof ExportFormatSchema>;
+export const ConversationsExportRequestSchema = z.strictObject({
+  id: ConversationIdSchema,
+  format: ExportFormatSchema,
+});
+export const ExportResultSchema = z.strictObject({ saved: z.boolean(), path: z.string().nullable() });
+export type ExportResult = z.infer<typeof ExportResultSchema>;

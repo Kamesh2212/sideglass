@@ -159,6 +159,7 @@ describe('emitter', () => {
       'credentials:changed',
       'history:changed',
       'chat:event',
+      'conversations:changed',
     ]);
   });
 });
