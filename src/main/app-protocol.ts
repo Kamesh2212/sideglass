@@ -17,6 +17,9 @@ export const PROD_CSP = [
   "form-action 'none'",
 ].join('; ');
 
+/** The hidden capture window: the same, plus `worker-src` for its bundled AudioWorklet module (never `blob:`). */
+export const CAPTURE_CSP = `${PROD_CSP}; worker-src 'self'`;
+
 /** Looser policy for the Vite dev server (Fast Refresh needs inline scripts and a websocket). */
 export const DEV_CSP = [
   "default-src 'self'",

@@ -26,6 +26,24 @@ export default tseslint.config(
     [toLayer('main'), toLayer('services'), toLayer('preload'), nodeBuiltin],
     [electron],
   ),
+  // capture window page: like the renderer (no electron, no node), plus it cannot reach services
+  boundary(
+    ['src/capture/**/*.ts'],
+    [toLayer('main'), toLayer('services'), toLayer('renderer'), toLayer('preload'), nodeBuiltin],
+    [electron],
+  ),
+  // capture window preload: sandboxed, so only electron at runtime
+  boundary(
+    ['src/capture/preload.ts'],
+    [
+      toLayer('main'),
+      toLayer('services'),
+      toLayer('renderer'),
+      { group: ['**/shared/**'], message: 'The preload may import shared as types only.', ...typeOnly },
+      nodeBuiltin,
+    ],
+    [{ name: 'zod', message: 'No runtime zod in the sandboxed preload; import types only.', ...typeOnly }],
+  ),
   // services: never electron or main
   boundary(['src/services/**/*.ts'], [toLayer('main'), toLayer('renderer'), toLayer('preload')], [electron]),
   // shared: imports nothing from the app

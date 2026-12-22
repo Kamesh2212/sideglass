@@ -16,6 +16,11 @@ export const ERROR_CODES = [
   'interrupted',
   // Chat engine (issue 08)
   'busy',
+  // Audio capture (issue 12)
+  'audio_permission_denied',
+  'audio_device_lost',
+  'audio_unavailable',
+  'audio_loopback_unsupported',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',

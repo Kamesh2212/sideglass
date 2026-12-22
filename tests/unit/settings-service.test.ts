@@ -160,6 +160,7 @@ describe('emitter', () => {
       'history:changed',
       'chat:event',
       'conversations:changed',
+      'audio:status',
     ]);
   });
 });

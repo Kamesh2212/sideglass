@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger, errorName, LOG_FILES } from '../../src/main/log';
+import { createAudioCaptureService } from '../../src/services/audio/audio-capture-service';
 import { createChatService } from '../../src/services/chat/chat-service';
 import { createConversationRepository } from '../../src/services/storage/conversation-repository';
 import { openDatabase } from '../../src/services/storage/database';
@@ -112,5 +113,39 @@ describe('marker strings never reach the log', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('audio capture: frame bytes, device names and error text never reach the log', async () => {
+    const log = createLogger({ filePath: path.join(logDir(), 'sideglass.log') });
+    const frameListeners = new Set<(payload: unknown) => void>();
+    const endedListeners = new Set<(source: 'microphone' | 'system', code: 'audio_device_lost') => void>();
+    const marker = new TextEncoder().encode('SG_MARKER_AUDIO_1'.padEnd(640, 'x'));
+    const service = createAudioCaptureService({
+      transport: {
+        start: async () => undefined,
+        stop: async () => undefined,
+        setPaused: async () => undefined,
+        listMicrophones: async () => [{ id: 'SG_MARKER_AUDIO_2', label: "SG_MARKER_AUDIO_3 Alex's Headset" }],
+        onFrame: (l) => {
+          frameListeners.add(l);
+          return () => void frameListeners.delete(l);
+        },
+        onSourceEnded: (l) => {
+          endedListeners.add(l);
+          return () => void endedListeners.delete(l);
+        },
+      },
+      // The same call the app makes in main/index.ts.
+      onError: (_source, code) => log.warn('audio', code),
+    });
+    service.onFrame(() => undefined);
+    await service.listMicrophones();
+    await service.start('microphone', 'SG_MARKER_AUDIO_4');
+    for (const l of frameListeners) l({ source: 'microphone', seq: 0, t: 1, data: marker.buffer });
+    for (const l of endedListeners) l('microphone', 'audio_device_lost');
+    const text = allLogText();
+    expect(text).toMatch(/warn audio audio_device_lost/);
+    expect(text).not.toContain('SG_MARKER');
+    expect(text).not.toContain('Headset');
   });
 });

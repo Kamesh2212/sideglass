@@ -23,6 +23,7 @@ import { createCaptureProtection } from './capture-protection';
 import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
+import { createAudioHandlers } from './ipc/audio-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { clearAllData } from './clear-data';
 import { createChatHandlers } from './ipc/chat-handlers';
@@ -37,6 +38,9 @@ import { isTrustedFrame, originOf } from './ipc/sender';
 import { createSettingsHandlers } from './ipc/settings-handlers';
 import { createShortcutHandlers } from './ipc/shortcut-handlers';
 import { createWindowHandlers } from './ipc/window-handlers';
+import { createCaptureWindow } from './capture-window';
+import { createCapturePermissions } from './capture-permissions';
+import { startAudioProbe } from './audio-probe';
 import { applySecurity } from './security';
 import { createSettingsService } from './settings-service';
 import { createServices } from './services';
@@ -47,6 +51,7 @@ import { HIDDEN_ARG, startLoginItem } from './login-item';
 import { createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
+import { createAudioCaptureService } from '../services/audio/audio-capture-service';
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
@@ -76,7 +81,10 @@ protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
-applySecurity(app);
+// Only the hidden capture window's web contents may ever get the microphone or system audio, and only while main has
+// a capture start pending. Every other window and permission stays denied.
+const capturePermissions = createCapturePermissions();
+applySecurity(app, capturePermissions);
 
 const allowedOrigin = (devServerUrl && originOf(devServerUrl)) || APP_ORIGIN;
 
@@ -84,6 +92,7 @@ let database: DatabaseSync | null = null;
 /** For `before-quit`, which runs outside the start-up function. */
 let chatService: ChatService | null = null;
 let windows: WindowManager | null = null;
+let captureWindow: ReturnType<typeof createCaptureWindow> | null = null;
 let tray: TrayHandle | null = null;
 /** A second launch can arrive before the window exists; it is shown as soon as it does. */
 let showWhenReady = false;
@@ -177,6 +186,21 @@ void app.whenReady().then(() => {
     runSelfTest: (protectedOn) => runSelfTest(selfTestDeps, protectedOn),
     now: Date.now,
   });
+  const captureWin = createCaptureWindow({
+    preloadPath: path.join(__dirname, 'capture-preload.js'),
+    pageRoot: CAPTURE_WINDOW_VITE_DEV_SERVER_URL
+      ? null
+      : path.join(__dirname, `../renderer/${CAPTURE_WINDOW_VITE_NAME}`),
+    devUrl: CAPTURE_WINDOW_VITE_DEV_SERVER_URL,
+    permissions: capturePermissions,
+  });
+  captureWindow = captureWin;
+  const audio = createAudioCaptureService({
+    transport: captureWin,
+    onError: (_source, code) => log.warn('audio', code),
+  });
+  audio.onStatus((status) => emit('audio:status', status));
+  startAudioProbe({ isPackaged: app.isPackaged, env: process.env, audio, getMetrics: () => app.getAppMetrics() });
   windows = createWindowManager({
     settings,
     preloadPath: path.join(__dirname, 'preload.js'),
@@ -242,6 +266,7 @@ void app.whenReady().then(() => {
           emit('history:changed', state);
         },
       ),
+      ...createAudioHandlers(audio),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
       ...createConversationHandlers({
@@ -297,7 +322,9 @@ void app.whenReady().then(() => {
         return null;
       },
     },
+    // The capture window shares the app origin but is never a caller of these channels.
     (event) =>
+      event.sender.id !== captureWin.contentsId() &&
       isTrustedFrame(
         { url: event.senderFrame?.url ?? null, isMainFrame: event.senderFrame?.parent === null },
         allowedOrigin,
@@ -323,6 +350,7 @@ void app.whenReady().then(() => {
 // Replies still running are saved as `stopped` before the database closes; nothing is written after this.
 app.on('before-quit', () => {
   windows?.markQuitting();
+  captureWindow?.destroy();
   chatService?.shutdown();
 });
 
@@ -337,6 +365,7 @@ app.on('will-quit', () => {
   }
   database = null;
   chatService = null;
+  captureWindow = null;
 });
 
 // Closing the window only hides it; the tray keeps the app alive. Quit is in the tray menu.

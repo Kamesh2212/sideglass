@@ -78,6 +78,13 @@ const api: SideglassApi = {
     export: (id, format) => invoke('conversations:export', { id, format }),
     onChanged: (listener) => subscribe('conversations:changed', () => listener()),
   },
+  audio: {
+    listMicrophones: () => invoke('audio:listMicrophones', undefined),
+    start: (source, deviceId) => invoke('audio:start', { source, ...(deviceId === undefined ? {} : { deviceId }) }),
+    stop: (source) => invoke('audio:stop', { source }),
+    status: () => invoke('audio:status', undefined),
+    onStatus: (listener) => subscribe('audio:status', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

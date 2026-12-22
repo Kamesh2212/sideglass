@@ -2,6 +2,9 @@ import type { Handlers } from '../../src/shared/ipc';
 
 const captureStatus = { requested: false, active: false, support: 'excluded', lastSelfTest: null } as const;
 
+const idleSource = { state: 'idle', error: null, droppedFrames: 0, framesReceived: 0 } as const;
+const audioStatus = { microphone: idleSource, system: idleSource } as const;
+
 const credentialsStatus = {
   storage: 'ok',
   providers: { openai: { state: 'missing', last4: null }, anthropic: { state: 'missing', last4: null } },
@@ -36,6 +39,10 @@ export const otherHandlerStubs: Pick<
   | 'conversations:delete'
   | 'conversations:export'
   | 'app:clearAllData'
+  | 'audio:listMicrophones'
+  | 'audio:start'
+  | 'audio:stop'
+  | 'audio:status'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -70,6 +77,10 @@ export const otherHandlerStubs: Pick<
   'conversations:delete': () => null,
   'conversations:export': () => ({ saved: false, path: null }),
   'app:clearAllData': () => null,
+  'audio:listMicrophones': () => [],
+  'audio:start': () => audioStatus,
+  'audio:stop': () => audioStatus,
+  'audio:status': () => audioStatus,
   'models:list': ({ provider }) => ({
     provider,
     models: [],

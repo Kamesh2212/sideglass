@@ -21,7 +21,7 @@ export async function removeUserData(dir: string): Promise<void> {
  */
 export async function launchApp(
   userData: string,
-  options: { aiBaseUrl?: string } = {},
+  options: { aiBaseUrl?: string; args?: string[]; env?: Record<string, string> } = {},
 ): Promise<{ app: ElectronApplication; page: Page }> {
   const aiBaseUrl = options.aiBaseUrl ?? `http://127.0.0.1:${await closedPort()}`;
   const env: Record<string, string> = {};
@@ -30,7 +30,8 @@ export async function launchApp(
   }
   env.SIDEGLASS_USER_DATA = userData;
   env.SIDEGLASS_TEST_AI_BASE_URL = aiBaseUrl;
-  const app = await electron.launch({ args: ['.'], env });
+  Object.assign(env, options.env);
+  const app = await electron.launch({ args: ['.', ...(options.args ?? [])], env });
   const page = await app.firstWindow();
   await page.waitForSelector('[data-testid="app-ready"]');
   return { app, page };

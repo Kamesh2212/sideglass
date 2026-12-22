@@ -26,6 +26,15 @@ import {
   type Message,
 } from './conversations';
 import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
+import {
+  AudioStartRequestSchema,
+  AudioStatusSchema,
+  AudioStopRequestSchema,
+  type AudioSource,
+  MicrophoneInfoSchema,
+  type AudioStatus,
+  type MicrophoneInfo,
+} from './audio';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import {
   CredentialsDeleteRequestSchema,
@@ -97,6 +106,12 @@ export const contract = {
   'conversations:export': { request: ConversationsExportRequestSchema, response: ExportResultSchema },
   // History, both API keys, settings and the model cache. The app keeps running.
   'app:clearAllData': { request: z.undefined(), response: z.null() },
+  // Audio capture (issue 12). Capture starts only on these explicit calls; no audio ever reaches the page.
+  'audio:listMicrophones': { request: z.undefined(), response: z.array(MicrophoneInfoSchema) },
+  // Fails with `audio_permission_denied`, `audio_device_lost`, `audio_unavailable` or `audio_loopback_unsupported`.
+  'audio:start': { request: AudioStartRequestSchema, response: AudioStatusSchema },
+  'audio:stop': { request: AudioStopRequestSchema, response: AudioStatusSchema },
+  'audio:status': { request: z.undefined(), response: AudioStatusSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -111,6 +126,7 @@ export const events = {
   'chat:event': ChatEventSchema,
   // After a conversation was created, renamed or deleted, or all data was cleared. The page reloads its list.
   'conversations:changed': z.undefined(),
+  'audio:status': AudioStatusSchema,
 } as const;
 
 export type Events = typeof events;
@@ -193,5 +209,12 @@ export interface SideglassApi {
     delete(id: string): Promise<Result<null>>;
     export(id: string, format: ExportFormat): Promise<Result<ExportResult>>;
     onChanged(listener: () => void): () => void;
+  };
+  audio: {
+    listMicrophones(): Promise<Result<MicrophoneInfo[]>>;
+    start(source: AudioSource, deviceId?: string): Promise<Result<AudioStatus>>;
+    stop(source: AudioSource): Promise<Result<AudioStatus>>;
+    status(): Promise<Result<AudioStatus>>;
+    onStatus(listener: (status: AudioStatus) => void): () => void;
   };
 }
