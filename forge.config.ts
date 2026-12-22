@@ -1,5 +1,6 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
+import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
@@ -8,8 +9,19 @@ const config: ForgeConfig = {
     name: 'Sideglass',
     executableName: 'Sideglass',
     asar: true,
+    icon: 'assets/icon',
+    win32metadata: { CompanyName: 'Sideglass', FileDescription: 'Sideglass', ProductName: 'Sideglass' },
+    extraResource: ['assets'],
   },
-  makers: [],
+  makers: [
+    // No code signing yet (none available): Windows SmartScreen shows an unknown-publisher warning.
+    new MakerSquirrel({
+      name: 'sideglass',
+      authors: 'Sideglass',
+      setupExe: 'SideglassSetup.exe',
+      setupIcon: 'assets/icon.ico',
+    }),
+  ],
   plugins: [
     new VitePlugin({
       build: [

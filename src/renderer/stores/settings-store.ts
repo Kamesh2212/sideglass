@@ -19,6 +19,7 @@ interface SettingsState {
   /** Loads everything and starts listening. Returns the function that stops listening. */
   init(): () => void;
   setAlwaysOnTop(on: boolean): Promise<void>;
+  setStartWithWindows(on: boolean): Promise<void>;
   changeShortcut(accelerator: string): Promise<boolean>;
   setShortcutError(message: string | null): void;
   /** Reads the state back from the window again. */
@@ -67,6 +68,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async setAlwaysOnTop(on) {
     const result = await window.sideglass.settings.update({ alwaysOnTop: on });
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async setStartWithWindows(on) {
+    const result = await window.sideglass.settings.update({ startWithWindows: on });
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

@@ -1,3 +1,4 @@
+import squirrelHandled from 'electron-squirrel-startup';
 import {
   app,
   dialog,
@@ -40,7 +41,10 @@ import { applySecurity } from './security';
 import { createSettingsService } from './settings-service';
 import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
-import { createTray, PLACEHOLDER_ICON_DATA_URL, type TrayHandle } from './tray';
+import { APP_ICON, assetPath, TRAY_ICON } from './assets';
+import { onSquirrelEvent } from './squirrel';
+import { HIDDEN_ARG, startLoginItem } from './login-item';
+import { createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
 import type { ChatService } from '../services/chat/chat-service';
@@ -48,6 +52,14 @@ import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import { PROVIDER_IDS } from '../shared/providers';
 import { createSettingsRepository } from '../services/storage/settings-repository';
+
+// A Squirrel install/update/uninstall run: shortcuts are made or removed by the module above, which quits the app.
+// Nothing below may touch the window, the database or shortcuts in that case.
+if (squirrelHandled) {
+  onSquirrelEvent(process.argv, () =>
+    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+  );
+}
 
 // Before anything can read them: the AI SDKs honour OPENAI_* and ANTHROPIC_* (address, headers, log level).
 removeAiEnvironment(process.env);
@@ -77,13 +89,23 @@ let tray: TrayHandle | null = null;
 let showWhenReady = false;
 
 // One running copy only. Taken before the database is opened, so a second copy never touches the data folder.
-if (!app.requestSingleInstanceLock()) {
+if (squirrelHandled) {
+  // Quitting is in progress.
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
     if (windows?.getWindow()) windows.show();
     else showWhenReady = true;
   });
+}
+
+/** Icons live in `assets/`: next to the app archive when packaged, in the project folder otherwise. */
+function assetFile(name: string): string {
+  return assetPath(
+    { isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() },
+    name,
+  );
 }
 
 function startupErrorText(error: unknown): string {
@@ -94,7 +116,7 @@ function startupErrorText(error: unknown): string {
 }
 
 void app.whenReady().then(() => {
-  if (!app.hasSingleInstanceLock()) return;
+  if (squirrelHandled || !app.hasSingleInstanceLock()) return;
   initLog(createLogger({ filePath: path.join(app.getPath('userData'), 'logs', 'sideglass.log') }));
   log.info('app', 'start', {
     version: app.getVersion(),
@@ -158,6 +180,8 @@ void app.whenReady().then(() => {
   windows = createWindowManager({
     settings,
     preloadPath: path.join(__dirname, 'preload.js'),
+    iconPath: assetFile(APP_ICON),
+    startHidden: process.argv.includes(HIDDEN_ARG),
     url: devServerUrl ?? `${APP_ORIGIN}/`,
     emit,
     onCreated: (window) => capture.attach(window),
@@ -165,6 +189,12 @@ void app.whenReady().then(() => {
     onLoseFocus: () => shortcuts.setRecording(false),
   });
   const manager = windows;
+  startLoginItem({
+    settings,
+    api: app,
+    isPackaged: app.isPackaged,
+    execPath: process.execPath,
+  });
 
   if (devServerUrl) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -276,7 +306,7 @@ void app.whenReady().then(() => {
   manager.create();
   shortcuts.start();
   tray = createTray(
-    { Tray, Menu, icon: nativeImage.createFromDataURL(PLACEHOLDER_ICON_DATA_URL) },
+    { Tray, Menu, icon: nativeImage.createFromPath(assetFile(TRAY_ICON)) },
     {
       show: () => manager.show(),
       openSettings: () => {

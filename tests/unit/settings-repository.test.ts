@@ -43,6 +43,7 @@ describe('settings repository (AC3)', () => {
       alwaysOnTop: true,
       shortcut: 'Control+Space',
       captureProtection: false,
+      startWithWindows: false,
       windowBounds: null,
       chatTarget: null,
     });

@@ -8,6 +8,9 @@ const SAVE_DELAY_MS = 500;
 export interface WindowManagerOptions {
   settings: SettingsService;
   preloadPath: string;
+  iconPath: string;
+  /** Started from Windows login (`--hidden`): the window is created but not shown. */
+  startHidden: boolean;
   url: string;
   emit: Emit;
   /** Called right after the window is created, before it is loaded or shown (capture protection is applied then). */
@@ -118,6 +121,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
         maximizable: false,
         fullscreenable: false,
         show: false,
+        icon: options.iconPath,
         webPreferences: {
           preload: options.preloadPath,
           contextIsolation: true,
@@ -132,7 +136,9 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       options.onCreated(created);
       applyAlwaysOnTop(settings.get().alwaysOnTop);
 
-      created.once('ready-to-show', () => show());
+      created.once('ready-to-show', () => {
+        if (!options.startHidden) show();
+      });
       created.on('move', scheduleSave);
       created.on('resize', scheduleSave);
       created.on('blur', options.onLoseFocus);

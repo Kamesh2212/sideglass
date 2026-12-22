@@ -10,6 +10,7 @@ export function SettingsView() {
   const settings = useSettingsStore((s) => s.settings);
   const info = useSettingsStore((s) => s.info);
   const setAlwaysOnTop = useSettingsStore((s) => s.setAlwaysOnTop);
+  const setStartWithWindows = useSettingsStore((s) => s.setStartWithWindows);
   const show = useViewStore((s) => s.show);
   return (
     <div data-testid="settings-view" className="space-y-5 p-4">
@@ -38,6 +39,24 @@ export function SettingsView() {
           <span className="block text-sm font-medium">Always on top</span>
           <span className="block text-xs text-neutral-600 dark:text-neutral-400">
             Keep Sideglass above other windows.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="start-with-windows"
+          className="mt-1 h-4 w-4 accent-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          checked={settings?.startWithWindows ?? false}
+          disabled={!settings}
+          onChange={(e) => void setStartWithWindows(e.target.checked)}
+        />
+        <span>
+          <span className="block text-sm font-medium">Start Sideglass when Windows starts</span>
+          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+            It starts hidden; use the shortcut or the tray icon to show it.
           </span>
         </span>
       </label>

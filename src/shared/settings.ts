@@ -18,6 +18,7 @@ export const settingSchemas = {
   alwaysOnTop: z.boolean(),
   shortcut: z.string().min(1).max(64),
   captureProtection: z.boolean(),
+  startWithWindows: z.boolean(),
   windowBounds: WindowBoundsSchema,
   /** The provider and model of the last message sent: where the next new chat starts. Written by the main process only. */
   chatTarget: z.strictObject({ provider: ProviderIdSchema, model: z.string().min(1).max(200) }).nullable(),
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   alwaysOnTop: true,
   shortcut: 'Control+Space',
   captureProtection: false,
+  startWithWindows: false,
   windowBounds: null,
   chatTarget: null,
 });
@@ -48,6 +50,7 @@ export const SettingsPatchSchema = z
     alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
     shortcut: settingSchemas.shortcut.optional(),
     captureProtection: settingSchemas.captureProtection.optional(),
+    startWithWindows: settingSchemas.startWithWindows.optional(),
     windowBounds: settingSchemas.windowBounds.optional(),
     chatTarget: settingSchemas.chatTarget.optional(),
   })
@@ -61,6 +64,7 @@ export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 export const RendererSettingsPatchSchema = z
   .strictObject({
     alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
+    startWithWindows: settingSchemas.startWithWindows.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;
