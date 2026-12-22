@@ -72,6 +72,7 @@ describe('settings repository (AC3)', () => {
       detectionModel: null,
       autoAnswer: false,
       contextSeconds: 60,
+      selectedModeId: 'general',
     });
   });
 

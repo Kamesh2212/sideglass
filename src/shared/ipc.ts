@@ -40,6 +40,15 @@ import {
   type AnswersRefineRequest,
   type AnswersStartRequest,
 } from './answers';
+import {
+  ModeSchema,
+  ModeInputSchema,
+  ModesIdRequestSchema,
+  ModesUpdateRequestSchema,
+  type Mode,
+  type ModeInput,
+  type ModesUpdateRequest,
+} from './modes';
 import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
 import {
   AudioStartRequestSchema,
@@ -206,6 +215,14 @@ export const contract = {
   'answers:stop': { request: AnswersSessionRequestSchema, response: AnswerResponseSchema.nullable() },
   // In the order they were made. Fails with `history_locked` while the history cannot be read.
   'answers:list': { request: AnswersSessionRequestSchema, response: z.array(AnswerResponseSchema) },
+  // Modes (issue 17). Built-in modes cannot be updated or deleted (`invalid_request`); duplicate one to change it.
+  // Every change also arrives as `modes:changed`. Modes are settings-like and not encrypted: no history key needed.
+  'modes:list': { request: z.undefined(), response: z.array(ModeSchema) },
+  'modes:create': { request: ModeInputSchema, response: ModeSchema },
+  'modes:update': { request: ModesUpdateRequestSchema, response: ModeSchema },
+  // Deleting the selected mode selects the default one.
+  'modes:delete': { request: ModesIdRequestSchema, response: z.null() },
+  'modes:duplicate': { request: ModesIdRequestSchema, response: ModeSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -243,6 +260,8 @@ export const events = {
   'answers:delta': AnswerDeltaEventSchema,
   // The answer ended: complete, stopped or failed. The stored response, with its full text.
   'answers:finished': AnswerFinishedEventSchema,
+  // A mode was created, changed, deleted or duplicated, or all data was cleared. The page reloads the list.
+  'modes:changed': z.undefined(),
 } as const;
 
 export type Events = typeof events;
@@ -379,5 +398,13 @@ export interface SideglassApi {
     onStarted(listener: (response: AnswerResponse) => void): () => void;
     onDelta(listener: (event: AnswerDeltaEvent) => void): () => void;
     onFinished(listener: (response: AnswerResponse) => void): () => void;
+  };
+  modes: {
+    list(): Promise<Result<Mode[]>>;
+    create(input: ModeInput): Promise<Result<Mode>>;
+    update(request: ModesUpdateRequest): Promise<Result<Mode>>;
+    delete(id: string): Promise<Result<null>>;
+    duplicate(id: string): Promise<Result<Mode>>;
+    onChanged(listener: () => void): () => void;
   };
 }

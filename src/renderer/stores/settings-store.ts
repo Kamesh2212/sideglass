@@ -46,6 +46,8 @@ interface SettingsState {
       | 'contextSeconds'
     >,
   ): Promise<void>;
+  /** The mode (issue 17) that shapes the next answer and chat message. */
+  selectMode(id: string): Promise<void>;
   changeShortcut(name: ShortcutName, accelerator: string): Promise<boolean>;
   setShortcutError(error: { name: ShortcutName; message: string } | null): void;
   /** Reads the state back from the window again. */
@@ -128,6 +130,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async updateListening(patch) {
     const result = await window.sideglass.settings.update(patch);
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async selectMode(id) {
+    const result = await window.sideglass.settings.update({ selectedModeId: id });
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

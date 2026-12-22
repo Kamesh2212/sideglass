@@ -26,8 +26,9 @@ export interface NewAnswer {
   question: string;
   provider: ProviderId;
   model: string;
-  /** `answer@1` */
+  /** `answer@2` */
   promptVersion: string;
+  modeId: string | null;
 }
 
 export interface AnswerPatch {
@@ -64,6 +65,7 @@ interface Row {
   provider: string | null;
   model: string | null;
   prompt_version: string;
+  mode_id: string | null;
   content: Uint8Array;
   status: string;
   error_code: string | null;
@@ -128,6 +130,7 @@ export function createAnswerRepository(options: AnswerRepositoryOptions): Answer
       provider: asProvider(row.provider),
       model: row.model,
       promptVersion: row.prompt_version,
+      modeId: row.mode_id,
       errorCode: asCode(row.error_code),
       firstTokenMs: row.first_token_ms,
       totalMs: row.total_ms,
@@ -151,8 +154,8 @@ export function createAnswerRepository(options: AnswerRepositoryOptions): Answer
         const id = options.newId();
         const cipher = options.cipher();
         db.prepare(
-          `INSERT INTO ai_responses (id, session_id, event_id, parent_id, kind, question, provider, model, prompt_version, content, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'streaming', ?)`,
+          `INSERT INTO ai_responses (id, session_id, event_id, parent_id, kind, question, provider, model, prompt_version, mode_id, content, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'streaming', ?)`,
         ).run(
           id,
           input.sessionId,
@@ -163,6 +166,7 @@ export function createAnswerRepository(options: AnswerRepositoryOptions): Answer
           input.provider,
           input.model,
           input.promptVersion,
+          input.modeId,
           cipher.encrypt(place('content', id, input.sessionId), ''),
           options.now(),
         );

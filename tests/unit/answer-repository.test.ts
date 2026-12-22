@@ -54,7 +54,8 @@ const input = (sessionId: string, over = {}) => ({
   question: QUESTION,
   provider: 'openai' as const,
   model: 'gpt-x',
-  promptVersion: 'answer@1',
+  promptVersion: 'answer@2',
+  modeId: 'coding' as string | null,
   ...over,
 });
 
@@ -69,7 +70,7 @@ describe('answer repository', () => {
       question: QUESTION,
       provider: 'openai',
       model: 'gpt-x',
-      promptVersion: 'answer@1',
+      promptVersion: 'answer@2',
       parentId: null,
       eventId: null,
       unreadable: false,

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { useChatStore } from '../../stores/chat-store';
+import { ModeSelect } from '../ModeSelect';
 import { ModelSelect } from './ModelSelect';
 import { focusRing, secondaryButton } from './styles';
 
@@ -43,6 +44,7 @@ export function Composer({ locked, compact = false }: { locked: boolean; compact
       <div className={compact ? 'contents' : 'flex items-center gap-2'}>
         <div className={compact ? 'hidden' : 'contents'}>
           <ModelSelect />
+          <ModeSelect />
         </div>
         <button
           type="button"

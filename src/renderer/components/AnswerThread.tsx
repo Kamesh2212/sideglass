@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ANSWER_KIND_LABELS, MAX_FOLLOW_UP_LENGTH, type AnswerResponse } from '../../shared/answers';
 import { PROVIDER_NAMES } from '../../shared/providers';
 import { actionsFor, copyableText, useAnswersStore } from '../stores/answers-store';
+import { modeNameOf, useModesStore } from '../stores/modes-store';
 import { useViewStore } from '../stores/view-store';
 import { Markdown } from './Markdown';
 import { ErrorNoticeView } from './chat/ErrorNoticeView';
@@ -11,10 +12,18 @@ import { focusRing, secondaryButton } from './chat/styles';
 const small = `${secondaryButton} !px-2 !py-1 !text-xs`;
 
 function ModelLabel({ r }: { r: AnswerResponse }) {
+  const mode = useModesStore((s) => modeNameOf(s.modes, r.modeId));
   if (!r.provider || !r.model) return null;
   return (
-    <span data-testid="answer-model" className="text-xs text-neutral-600 dark:text-neutral-400">
-      {PROVIDER_NAMES[r.provider]} · {r.model}
+    <span className="flex min-w-0 flex-wrap justify-end gap-x-2 text-xs text-neutral-600 dark:text-neutral-400">
+      {mode && (
+        <span data-testid="answer-mode" className="truncate">
+          {mode}
+        </span>
+      )}
+      <span data-testid="answer-model">
+        {PROVIDER_NAMES[r.provider]} · {r.model}
+      </span>
     </span>
   );
 }

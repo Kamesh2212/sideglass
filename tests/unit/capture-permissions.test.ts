@@ -44,6 +44,16 @@ describe('capture permission decision', () => {
     }
   });
 
+  it('lets a window other than the capture window write text to the clipboard, never read it', () => {
+    const p = createCapturePermissions();
+    p.setContentsId(CAPTURE);
+    expect(p.allows(MAIN, 'clipboard-sanitized-write')).toBe(true);
+    expect(p.allows(CAPTURE, 'clipboard-sanitized-write')).toBe(false);
+    expect(p.allows(null, 'clipboard-sanitized-write')).toBe(false);
+    expect(p.allows(MAIN, 'clipboard-read')).toBe(false);
+    expect(createCapturePermissions().allows(MAIN, 'clipboard-sanitized-write')).toBe(true);
+  });
+
   it('stops allowing once the start is no longer pending, and counts overlapping starts', () => {
     const p = createCapturePermissions();
     p.setContentsId(CAPTURE);

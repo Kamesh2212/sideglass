@@ -130,6 +130,14 @@ const api: SideglassApi = {
     onDelta: (listener) => subscribe('answers:delta', listener),
     onFinished: (listener) => subscribe('answers:finished', (event) => listener(event.response)),
   },
+  modes: {
+    list: () => invoke('modes:list', undefined),
+    create: (input) => invoke('modes:create', input),
+    update: (request) => invoke('modes:update', request),
+    delete: (id) => invoke('modes:delete', { id }),
+    duplicate: (id) => invoke('modes:duplicate', { id }),
+    onChanged: (listener) => subscribe('modes:changed', () => listener()),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

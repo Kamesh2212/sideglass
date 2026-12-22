@@ -174,6 +174,7 @@ describe('emitter', () => {
       'answers:started',
       'answers:delta',
       'answers:finished',
+      'modes:changed',
     ]);
   });
 });

@@ -27,6 +27,7 @@ import { createAudioHandlers } from './ipc/audio-handlers';
 import { createTranscriptionHandlers } from './ipc/transcription-handlers';
 import { createDetectionHandlers } from './ipc/detection-handlers';
 import { createAnswerHandlers } from './ipc/answers-handlers';
+import { createModeHandlers } from './ipc/modes-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
 import { createMicTestHandlers } from './ipc/mic-test-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
@@ -70,6 +71,7 @@ import { createSessionManager, type SessionManager } from '../services/sessions/
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
+import { DEFAULT_MODE_ID } from '../shared/modes';
 import { SHORTCUT_NAMES, SHORTCUT_SETTING } from '../shared/shortcut';
 import { PROVIDER_IDS } from '../shared/providers';
 import { createSettingsRepository } from '../services/storage/settings-repository';
@@ -176,6 +178,7 @@ void app.whenReady().then(() => {
     sessions,
     detection,
     answers: answerRepo,
+    modes: modeRepo,
     aiProviders,
     classifier,
     models: modelCatalog,
@@ -282,6 +285,7 @@ void app.whenReady().then(() => {
     events: detection,
     segments: (sessionId) => sessions.segments.list(sessionId),
     providers: aiProviders,
+    mode: () => modeRepo.resolve(settings.get().selectedModeId),
     settings: () => {
       const now = settings.get();
       return {
@@ -498,6 +502,13 @@ void app.whenReady().then(() => {
         model: () => detectionModel(true),
       }),
       ...createAnswerHandlers({ service: answersService, ensureReady: () => void history.cipher() }),
+      ...createModeHandlers({
+        repo: modeRepo,
+        onChanged: () => emit('modes:changed', undefined),
+        onDeleted: (id) => {
+          if (settings.get().selectedModeId === id) settings.update({ selectedModeId: DEFAULT_MODE_ID });
+        },
+      }),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
       ...createConversationHandlers({
@@ -555,12 +566,14 @@ void app.whenReady().then(() => {
             }
           },
           clearModelCache: () => PROVIDER_IDS.forEach((provider) => modelCatalog.invalidate(provider)),
+          clearCustomModes: () => void modeRepo.deleteCustom(),
           announce: async () => {
             log.info('data', 'cleared_all');
             const state = history.current();
             if (state) emit('history:changed', state);
             emit('credentials:changed', await providerKeys.status());
             emit('settings:changed', settings.get());
+            emit('modes:changed', undefined);
             forgetSession();
             emit('conversations:changed', undefined);
           },

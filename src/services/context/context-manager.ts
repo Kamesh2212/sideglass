@@ -1,5 +1,6 @@
 import { estimateTokens } from '../chat/context-builder';
 import { DEFAULT_CONTEXT_SECONDS, MAX_CONTEXT_SECONDS, MIN_CONTEXT_SECONDS } from '../../shared/settings';
+import type { Mode } from '../../shared/modes';
 import { speakerLabel, type SessionSegment } from '../../shared/sessions';
 
 /** Input tokens the transcript, the thread and the question may use together. */
@@ -39,8 +40,8 @@ export interface ContextRequest {
   /** Earlier answers in this question's thread, oldest first. */
   followUps: readonly ThreadTurn[];
   preferences?: AnswerPreferences;
-  /** Filled by issue 17. */
-  mode?: string | null;
+  /** The user's mode (issue 17). */
+  mode?: Mode | null;
 }
 
 /** Labelled parts of what the model sees. The prompt templates decide how they are written out. */
@@ -48,8 +49,8 @@ export interface AnswerContext {
   question: string;
   transcript: ContextLine[];
   thread: ThreadTurn[];
-  /** Slots for issues 17, 18 and 20. Empty for now. */
-  mode: string | null;
+  /** The mode (issue 17). The slots for issues 18 and 20 stay empty. */
+  mode: Mode | null;
   screen: string | null;
   knowledge: string | null;
   /** Transcript lines inside the window that did not fit and were left out (oldest first). */

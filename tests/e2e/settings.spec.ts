@@ -37,6 +37,7 @@ const DEFAULTS = {
   detectionModel: null,
   autoAnswer: false,
   contextSeconds: 60,
+  selectedModeId: 'general',
 };
 
 // The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_MODE_ID } from './modes';
 import { DEFAULT_MIN_CONFIDENCE, DEFAULT_SURFACED_TYPES, EventTypeSchema } from './detection';
 import { ProviderIdSchema } from './providers';
 import { RetentionDaysSchema } from './sessions';
@@ -70,6 +71,8 @@ export const settingSchemas = {
   autoAnswer: z.boolean(),
   /** How many seconds of transcript before a question go into the model's context. */
   contextSeconds: z.number().int().min(MIN_CONTEXT_SECONDS).max(MAX_CONTEXT_SECONDS),
+  /** The mode (issue 17) that shapes live answers and chat. An id that no longer exists counts as the default mode. */
+  selectedModeId: z.string().min(1).max(100),
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -104,6 +107,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   detectionModel: null,
   autoAnswer: false,
   contextSeconds: DEFAULT_CONTEXT_SECONDS,
+  selectedModeId: DEFAULT_MODE_ID,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -139,6 +143,7 @@ export const SettingsPatchSchema = z
     detectionModel: settingSchemas.detectionModel.optional(),
     autoAnswer: settingSchemas.autoAnswer.optional(),
     contextSeconds: settingSchemas.contextSeconds.optional(),
+    selectedModeId: settingSchemas.selectedModeId.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
@@ -164,6 +169,7 @@ export const RendererSettingsPatchSchema = z
     detectionModel: settingSchemas.detectionModel.optional(),
     autoAnswer: settingSchemas.autoAnswer.optional(),
     contextSeconds: settingSchemas.contextSeconds.optional(),
+    selectedModeId: settingSchemas.selectedModeId.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

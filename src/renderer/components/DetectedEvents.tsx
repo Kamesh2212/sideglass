@@ -4,6 +4,7 @@ import { MAX_QUESTION_LENGTH, type AnswerResponse } from '../../shared/answers';
 import { NO_ANSWERS, threadOfEvent, threadOfRoot, typedRoots, useAnswersStore } from '../stores/answers-store';
 import { useDetectionStore } from '../stores/detection-store';
 import { AnswerThread } from './AnswerThread';
+import { ModeSelect } from './ModeSelect';
 import { focusRing, secondaryButton } from './chat/styles';
 
 const UNREADABLE = '[This question could not be read.]';
@@ -126,6 +127,7 @@ export function AskBox({ sessionId }: { sessionId: string }) {
       data-testid="ask-form"
       className="flex shrink-0 gap-1.5 border-t border-neutral-200 px-3 py-2 dark:border-neutral-700"
     >
+      <ModeSelect />
       <input
         type="text"
         data-testid="ask-input"

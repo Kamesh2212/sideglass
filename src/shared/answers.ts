@@ -33,8 +33,10 @@ export const AnswerResponseSchema = z.strictObject({
   status: AnswerStatusSchema,
   provider: ProviderIdSchema.nullable(),
   model: z.string().nullable(),
-  /** `answer@1`: the template and its version. */
+  /** `answer@2`: the template and its version. */
   promptVersion: z.string(),
+  /** The mode the answer was made with (issue 17), or null for an answer made before modes. */
+  modeId: z.string().nullable(),
   errorCode: z.enum(ERROR_CODES).nullable(),
   firstTokenMs: z.number().int().nullable(),
   totalMs: z.number().int().nullable(),

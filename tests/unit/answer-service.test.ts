@@ -19,6 +19,7 @@ import { createFieldCipher } from '../../src/services/storage/field-cipher';
 import { createSessionRepository, type SessionRepository } from '../../src/services/storage/session-repository';
 import type { DetectedEvent } from '../../src/shared/detection';
 import { AppFailure, type ErrorCode } from '../../src/shared/errors';
+import type { Mode } from '../../src/shared/modes';
 import type { ProviderId } from '../../src/shared/providers';
 
 // ---- a virtual clock that runs timers in order -----------------------------------------------------------------
@@ -120,6 +121,22 @@ let failures: [ProviderId | null, ErrorCode][];
 let changed: DetectedEvent[];
 let settings: AnswerSettings;
 let sessionId: string;
+let currentMode: Mode | null;
+
+const CODING: Mode = {
+  id: 'coding',
+  name: 'Coding',
+  description: '',
+  instructions: 'MODE-MARKER-5521 solve like an engineer.',
+  detail: 'balanced',
+  tone: 'technical',
+  layout: 'coding',
+  language: 'Go',
+  hintOnly: false,
+  isBuiltin: true,
+  createdAt: 0,
+  updatedAt: 0,
+};
 let event: DetectedEvent;
 
 beforeEach(() => {
@@ -137,6 +154,7 @@ beforeEach(() => {
   events = [];
   failures = [];
   changed = [];
+  currentMode = CODING;
   settings = {
     chatTarget: { provider: 'openai', model: 'gpt-test' },
     contextSeconds: 60,
@@ -149,6 +167,7 @@ beforeEach(() => {
     segments: (id) => sessions.segments.list(id),
     providers: { openai: fake.provider, anthropic: fake.provider },
     settings: () => settings,
+    mode: () => currentMode,
     emit: (e) => events.push(e),
     now: clock.now,
     timers: clock.timers,
@@ -217,7 +236,7 @@ describe('answer service: start', () => {
       question: QUESTION,
       provider: 'openai',
       model: 'gpt-test',
-      promptVersion: 'answer@1',
+      promptVersion: 'answer@2',
     });
     clock.advance(0);
     await flush();
@@ -378,7 +397,7 @@ describe('answer service: refine', () => {
           parentId: id,
           eventId: event.id,
           question: QUESTION,
-          promptVersion: `${kind}@1`,
+          promptVersion: `${kind}@2`,
         });
       });
       expect(userText(call)).toContain('## Answer to rewrite');
@@ -395,7 +414,7 @@ describe('answer service: refine', () => {
       expect(service.refine({ responseId: id, kind: 'regenerate' })).toMatchObject({
         kind: 'regenerate',
         parentId: id,
-        promptVersion: 'answer@1',
+        promptVersion: 'answer@2',
       });
     });
     expect(userText(call)).toContain(JSON.stringify(QUESTION));
@@ -409,7 +428,7 @@ describe('answer service: refine', () => {
         kind: 'followup',
         parentId: id,
         question: 'Which extensions?',
-        promptVersion: 'followup@1',
+        promptVersion: 'followup@2',
       });
     });
     expect(userText(call)).toContain('## Earlier answers in this thread');
@@ -521,5 +540,41 @@ describe('answer service: shutdown and abandon', () => {
     clock.advance(100);
     expect(events.filter((e) => e.type === 'finished')).toHaveLength(0);
     expect(failures).toEqual([]);
+  });
+});
+
+describe('answer service: modes (AC3)', () => {
+  it('puts the selected mode in the system text of the request and stores its id', async () => {
+    const call = await started(() => {
+      expect(service.start({ sessionId, eventId: event.id })).toMatchObject({ modeId: 'coding' });
+    });
+    expect(call.request.system).toContain('MODE-MARKER-5521');
+    expect(call.request.system).toContain('### Complexity');
+    expect(call.request.system).toContain('Write code in Go');
+    // The transcript stays quoted in the user message, never in the trusted system text.
+    expect(call.request.system).not.toContain(HOSTILE);
+    expect(userText(call)).toContain(JSON.stringify({ speaker: 'Others', text: `${QUESTION} ${HOSTILE}` }));
+    await finish(call);
+    expect(repo.list(sessionId)[0]!.modeId).toBe('coding');
+  });
+
+  it('uses the mode of the moment for a refinement and for the next answer', async () => {
+    const first = await started(() => service.start({ sessionId, eventId: event.id }));
+    await finish(first);
+    const id = repo.list(sessionId)[0]!.id;
+    currentMode = { ...CODING, id: 'mine', name: 'Mine', instructions: 'SECOND-MARKER-9', layout: 'general' };
+    const call = await started(() => {
+      expect(service.refine({ responseId: id, kind: 'shorter' })).toMatchObject({ modeId: 'mine' });
+    });
+    expect(call.request.system).toContain('SECOND-MARKER-9');
+    expect(call.request.system).not.toContain('MODE-MARKER-5521');
+  });
+
+  it('works without a mode: base text only and no mode id', async () => {
+    currentMode = null;
+    const call = await started(() => {
+      expect(service.start({ sessionId, eventId: event.id })).toMatchObject({ modeId: null });
+    });
+    expect(call.request.system).not.toContain('## Mode');
   });
 });
