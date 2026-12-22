@@ -234,7 +234,16 @@ test('AC7: shortcuts are configurable, a combination of ours is refused, and fai
   const busy = await page.evaluate((a) => window.sideglass.shortcut.change('scrollUp', a), taken);
   expect(busy).toMatchObject({ ok: false, error: { code: 'shortcut_unavailable' } });
   await app.evaluate(({ BrowserWindow }) => {
-    const names = ['toggleWindow', 'toggleClickThrough', 'moveUp', 'moveDown', 'moveLeft', 'moveRight', 'scrollUp'];
+    const names = [
+      'toggleWindow',
+      'toggleClickThrough',
+      'moveUp',
+      'moveDown',
+      'moveLeft',
+      'moveRight',
+      'scrollUp',
+      'askScreen',
+    ];
     const status = Object.fromEntries(
       [...names, 'scrollDown'].map((n) => [n, { accelerator: 'Control+Alt+X', registered: n !== 'scrollDown' }]),
     );

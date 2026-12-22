@@ -132,6 +132,7 @@ test('AC5: the shortcut notice shows when registration failed at start', async (
       'moveRight',
       'scrollUp',
       'scrollDown',
+      'askScreen',
     ];
     const status = Object.fromEntries(names.map((n) => [n, { accelerator, registered: n !== 'moveUp' }]));
     BrowserWindow.getAllWindows()[0]!.webContents.send('shortcut:status', status);

@@ -23,7 +23,7 @@ export function ScreenButtons({ target }: { target: ScreenTarget }) {
         className={`text-xs text-neutral-600 underline dark:text-neutral-400 ${focusRing}`}
         onClick={() => show('settings')}
       >
-        Screenshots are off. Turn on screen context in Settings.
+        Screenshots are off. Turn on screen context.
       </button>
     );
   }
