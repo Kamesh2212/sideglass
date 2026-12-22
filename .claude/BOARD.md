@@ -3,12 +3,9 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 08b (chat interface), `dce2297`. 699 unit (2 skipped) and 59 e2e tests pass. **Milestone 2 (chat)
-  is complete.** Nothing active.
-- Next: write brief 09 (conversation management, export, clear data; `.claude/issues/09.md`). Use `chat.abandon(id)`
-  before deleting a conversation (exists in chat-service). Store is `src/renderer/stores/chat-store.ts`, started in `App.tsx`.
-- Carry into 09 or 10: `trimmed` note is lost after restart (only known from send/retry); picker lists OpenAI first while
-  the default is Anthropic; no e2e for "Jump to latest" or the trimmed note; e2e stubs `shell.openExternal` by assigning
+- Last merged: issue 09 (conversations, export, clear data). 723 unit (2 skipped) and 67 e2e pass. Nothing active.
+- Next: write brief 10 (diagnostics, hardening, V1 acceptance; `.claude/issues/10.md`). Check in 10: clear-all leaves window position (bounds null, window not moved); model_cache clear only unit-tested.
+- Carry into 09 or 10: `trimmed` note is lost after restart (only known from send/retry); no e2e for "Jump to latest" or the trimmed note; e2e stubs `shell.openExternal` by assigning
   on Electron's `shell` in main (fragile). Anthropic SDK retries 429 twice: tests must script three.
 - Then 10, 11.
 - Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
@@ -20,7 +17,6 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 (none)
 
 ## Queue (top = next)
-09 Conversation management, export, clear data
 10 Diagnostics, hardening, V1 acceptance run
 11 Installer, icon, start with Windows
 
@@ -52,6 +48,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 - 08b / 1 / approved (full review of `Markdown.tsx`, `app:openExternal`, `chat-store` event holding): architect rerun: 699
   unit and 59 e2e tests pass. Links are buttons calling the bridge; main re-validates `https:`. Accepted deviation: keyboard
   retry tested on 429/stopped since 401 maps to Settings.
+- 09 / 1 / approved (reviewed `index.ts` clear-data wiring): architect rerun: 723 unit and 67 e2e pass. Delete is refused while locked.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
