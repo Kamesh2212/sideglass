@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import { TitleBar } from '../components/TitleBar';
 import { useChatStore } from '../stores/chat-store';
+import { useConversationsStore } from '../stores/conversations-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
+import { ConversationsView } from '../views/ConversationsView';
 import { SettingsView } from '../views/SettingsView';
 
 export function App() {
@@ -14,6 +16,8 @@ export function App() {
   const shortcut = useSettingsStore((s) => s.shortcut);
 
   useEffect(() => useSettingsStore.getState().init(), []);
+  // Keeps the list of conversations current, and closes the open one when it was deleted.
+  useEffect(() => useConversationsStore.getState().init(), []);
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
 
@@ -53,6 +57,8 @@ export function App() {
           <p className="p-4 text-sm text-neutral-600 dark:text-neutral-400">Loading…</p>
         ) : view === 'settings' ? (
           <SettingsView />
+        ) : view === 'conversations' ? (
+          <ConversationsView />
         ) : (
           <HomeView />
         )}

@@ -6,11 +6,14 @@ import { focusRing } from './styles';
 
 type Catalog = Partial<Record<ProviderId, ModelInfo[]>>;
 
+/** The default provider (Anthropic) is listed first. */
+const PICKER_ORDER: readonly ProviderId[] = ['anthropic', ...PROVIDER_IDS.filter((p) => p !== 'anthropic')];
+
 const encode = (provider: ProviderId, model: string) => `${provider}|${model}`;
 
 /** The models of each provider, plus the chosen one when the list does not have it. */
 export function groupModels(catalog: Catalog, target: { provider: ProviderId; model: string }) {
-  return PROVIDER_IDS.map((provider) => {
+  return PICKER_ORDER.map((provider) => {
     const models = [...(catalog[provider] ?? [])];
     if (target.provider === provider && !models.some((m) => m.id === target.model)) {
       models.unshift({ id: target.model, name: target.model, contextWindow: null, maxOutputTokens: null });

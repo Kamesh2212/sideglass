@@ -3,6 +3,7 @@ import { describeError, type ActionKind } from '../components/chat/error-notice'
 import { Composer } from '../components/chat/Composer';
 import { ErrorNoticeView } from '../components/chat/ErrorNoticeView';
 import { MessageList } from '../components/chat/MessageList';
+import { secondaryButton } from '../components/chat/styles';
 import { HistoryNotice } from '../components/HistoryNotice';
 import { useChatStore } from '../stores/chat-store';
 import { useHistoryStore } from '../stores/history-store';
@@ -50,6 +51,23 @@ export function HomeView() {
 
   return (
     <div data-testid="home-view" className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-3 py-1.5 dark:border-neutral-700">
+        <h1
+          data-testid="chat-title"
+          className="min-w-0 flex-1 truncate text-sm font-medium"
+          title={conversation?.title ?? undefined}
+        >
+          {conversation ? (conversation.title ?? 'Unreadable title') : 'New chat'}
+        </h1>
+        <button
+          type="button"
+          data-testid="open-conversations"
+          className={secondaryButton}
+          onClick={() => showView('conversations')}
+        >
+          Conversations
+        </button>
+      </div>
       <div className="empty:hidden px-4 pt-3">
         <HistoryNotice />
       </div>
