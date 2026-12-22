@@ -3,7 +3,7 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 23 (opacity, click-through, compact bar, 8 named shortcuts) after 12 (audio capture). 816 unit (2 skipped), 90 e2e.
+- Last merged: issue 13 (transcription: OpenAI realtime `gpt-transcribe`, 16->24 kHz upsample, reconnect, `ws` 8.23.4). 884 unit (2 skipped), 96 e2e. Before it: 23, 12.
 - Next: milestone 3, issues 12-22 in order. Overnight: on report-started turns use `Agent` with `isolation: worktree` (start_session refused there). Merge locally after review; do not push.
 - Known: login item uses the versioned `app-x.y.z` exe path (breaks on update; fix with auto-update). Installer unsigned (SmartScreen warns).
 - Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
@@ -13,7 +13,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-- 13: session local_cdcc1cb2-e443-49db-9560-850869a57031 (dev-13), Sonnet high (Hard: realtime protocol, reconnect). Brief `.claude/briefs/13.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
@@ -29,6 +29,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 24 Automatic updates
 
 ## For the user
+- Try one real OpenAI key with a session (issue 13/14): confirms `gpt-transcribe` + server VAD.
 - Try the 8 shortcuts system-wide, real click-through over another app, and the 64 px bar at 100%/125% scale (issue 23).
 - Code signing needs a certificate from the user (issue 24).
 - Manual steps M1-M6 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
@@ -64,6 +65,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 11 / 1 / approved (reviewed Squirrel gate in `index.ts`): architect rerun: 736 unit and 75 e2e pass.
 - 12 / 1 / approved (full review of `capture-permissions.ts`, `security.ts`): architect rerun 790 unit, 82 e2e. Notes for 13/14: loopback start can delay mic frames ~1 s (burst, no loss); e2e must never use `--use-fake-ui-for-media-stream` (bypasses permission handlers); permission-denied path only unit-tested.
 - 23 / 1 / approved (checked `test-hooks.ts` gate: unpackaged + SIDEGLASS_TEST_HOOKS=1 only): architect rerun 816 unit, 90 e2e. Shortcut IPC now a record of 8 named shortcuts.
+- 13 / 1 / approved (checked `realtime-guard.ts`: exact URL, local test only unpackaged): architect rerun 884 unit, 96 e2e. Unverified vs real service: `server_vad` with `gpt-transcribe`, error code names (one constant `TURN_DETECTION` to change).
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
