@@ -42,6 +42,8 @@ export const MessageSchema = z.strictObject({
   model: z.string().nullable(),
   errorCode: z.enum(ERROR_CODES).nullable(),
   stopReason: StopReasonSchema.nullable(),
+  /** The ids of the knowledge items whose excerpts went into the request that made this reply (issue 20). */
+  knowledgeRefs: z.array(z.string()),
   createdAt: z.number().int(),
 });
 export type Message = z.infer<typeof MessageSchema>;
@@ -59,6 +61,7 @@ export const NewMessageSchema = z.strictObject({
   status: MessageStatusSchema,
   provider: ProviderIdSchema.nullable(),
   model: z.string().max(200).nullable(),
+  knowledgeRefs: z.array(z.string()).optional(),
 });
 export type NewMessage = z.infer<typeof NewMessageSchema>;
 

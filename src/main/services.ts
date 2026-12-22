@@ -7,6 +7,8 @@ import { createModelCatalog, type ModelCatalog } from '../services/ai/model-cata
 import { createOpenAIProvider } from '../services/ai/openai-provider';
 import type { AIImage, AIProvider } from '../services/ai/types';
 import { createAnswerRepository, type AnswerRepository } from '../services/storage/answer-repository';
+import { createKnowledgeService, type KnowledgeService } from '../services/knowledge/knowledge-service';
+import type { ParseBytes } from '../services/knowledge/parser-host';
 import { createChatService, type ChatService } from '../services/chat/chat-service';
 import { createClassifier, type Classifier } from '../services/detection/classifier';
 import { createCredentialStore } from '../services/credentials/credential-store';
@@ -32,6 +34,10 @@ export interface ServicesOptions {
   safeStorage: Parameters<typeof createSafeStorageCipher>[0];
   settings: SettingsService;
   emit: (name: 'chat:event', payload: ChatEvent) => void;
+  /** Issue 20: parses PDF and DOCX files in the parser process. */
+  knowledgeParse: ParseBytes;
+  /** Issue 20: a knowledge item was added, changed or deleted. */
+  onKnowledgeChanged: () => void;
   /** Issue 18: the image of an id, for one request. */
   takeImage?: (imageId: string, provider: ProviderId) => AIImage;
   /** Provider failures, as codes only. */
@@ -49,6 +55,7 @@ export interface Services {
   modes: ModeRepository;
   notes: NotesRepository;
   knowledge: KnowledgeRepository;
+  knowledgeService: KnowledgeService;
   /** The stream and complete calls of both providers, on the same keys as the chat. */
   aiProviders: Record<ProviderId, AIProvider>;
   /** Stage B of question detection, on the same providers and keys as the chat. */
@@ -134,12 +141,18 @@ export function createServices(options: ServicesOptions): Services {
     onFailure: (provider, code) => options.onProviderFailure?.('models', provider, code),
   });
   models = catalog;
+  const knowledgeService = createKnowledgeService({
+    repo: knowledge,
+    parse: options.knowledgeParse,
+    onChanged: options.onKnowledgeChanged,
+  });
   const chat = createChatService({
     repository: conversations,
     providers: aiProviders,
     limitsOf: (provider, model) => catalog.find(provider, model),
     settings,
     mode: () => modes.resolve(settings.get().selectedModeId),
+    knowledge: (query) => knowledgeService.retrieve(query),
     ...(options.takeImage ? { takeImage: options.takeImage } : {}),
     emit: options.emit,
     now: Date.now,
@@ -159,6 +172,7 @@ export function createServices(options: ServicesOptions): Services {
     modes,
     notes,
     knowledge,
+    knowledgeService,
     aiProviders,
     classifier,
     models: catalog,

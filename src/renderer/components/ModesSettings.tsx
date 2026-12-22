@@ -29,6 +29,7 @@ const EMPTY: ModeInput = {
   layout: 'general',
   language: null,
   hintOnly: false,
+  useKnowledge: false,
 };
 const inputOf = (mode: Mode): ModeInput => ({
   name: mode.name,
@@ -39,6 +40,7 @@ const inputOf = (mode: Mode): ModeInput => ({
   layout: mode.layout,
   language: mode.language,
   hintOnly: mode.hintOnly,
+  useKnowledge: mode.useKnowledge,
 });
 
 /** What the page checks before it asks main (main checks again). Null when the mode is fine. */
@@ -190,6 +192,22 @@ function ModeForm({ initial, id, onDone }: { initial: ModeInput; id: string | nu
           </span>
         </span>
       </label>
+      <label className="flex items-start gap-2">
+        <input
+          data-testid="mode-use-knowledge"
+          type="checkbox"
+          role="switch"
+          className="mt-0.5 h-4 w-4 accent-blue-700"
+          checked={form.useKnowledge}
+          onChange={(e) => set('useKnowledge', e.target.checked)}
+        />
+        <span className="text-sm">
+          Use knowledge
+          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+            Add the best matching parts of your notes and documents to answers and chat.
+          </span>
+        </span>
+      </label>
       {error && (
         <p data-testid="mode-error" role="alert" className="text-sm text-red-800 dark:text-red-300">
           {error}
@@ -214,11 +232,12 @@ function ModeForm({ initial, id, onDone }: { initial: ModeInput; id: string | nu
 
 type Editing = { id: string | null; initial: ModeInput } | null;
 
-/** Settings: the built-in and custom modes. Built-ins can be duplicated, not changed. */
+/** Settings: the built-in and custom modes. Built-ins can be duplicated; only their Use knowledge switch can be changed. */
 export function ModesSettings() {
   const modes = useModesStore((s) => s.modes);
   const error = useModesStore((s) => s.error);
   const duplicate = useModesStore((s) => s.duplicate);
+  const setKnowledge = useModesStore((s) => s.setKnowledge);
   const remove = useModesStore((s) => s.remove);
   const selectedId = useSettingsStore((s) => s.settings?.selectedModeId);
   const [editing, setEditing] = useState<Editing>(null);
@@ -267,6 +286,17 @@ export function ModesSettings() {
                 {m.hintOnly ? ' · Hint only' : ''}
               </span>
             </span>
+            <label className="flex items-center gap-1 text-xs">
+              <input
+                data-testid="mode-row-knowledge"
+                type="checkbox"
+                role="switch"
+                className="h-4 w-4 accent-blue-700"
+                checked={m.useKnowledge}
+                onChange={(e) => void setKnowledge(m.id, e.target.checked)}
+              />
+              Use knowledge
+            </label>
             <button
               type="button"
               data-testid="mode-duplicate"

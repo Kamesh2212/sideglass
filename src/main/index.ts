@@ -32,7 +32,6 @@ import { AppFailure } from '../shared/errors';
 import { createNotesHandlers } from './ipc/notes-handlers';
 import { createKnowledgeHandlers } from './ipc/knowledge-handlers';
 import { createKnowledgeParser } from './knowledge-process';
-import { createKnowledgeService } from '../services/knowledge/knowledge-service';
 import { createNotesService, type NotesService } from '../services/notes/notes-service';
 import { createModeHandlers } from './ipc/modes-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
@@ -216,6 +215,7 @@ void app.whenReady().then(() => {
     modes: modeRepo,
     notes: notesRepo,
     knowledge: knowledgeRepo,
+    knowledgeService,
     aiProviders,
     classifier,
     models: modelCatalog,
@@ -228,6 +228,8 @@ void app.whenReady().then(() => {
     safeStorage,
     settings,
     emit,
+    knowledgeParse: createKnowledgeParser(path.join(__dirname, 'knowledge-worker.js')),
+    onKnowledgeChanged: () => emit('knowledge:changed', undefined),
     takeImage: (imageId, provider) => screenService.take(imageId, provider),
     onProviderFailure: (area, provider, code) => log.warn(area, code, { provider }),
   });
@@ -336,6 +338,7 @@ void app.whenReady().then(() => {
     providers: aiProviders,
     takeImage: (imageId, provider) => screenService.take(imageId, provider),
     mode: () => modeRepo.resolve(settings.get().selectedModeId),
+    knowledge: (query) => knowledgeService.retrieve(query),
     settings: () => {
       const now = settings.get();
       return {
@@ -374,11 +377,6 @@ void app.whenReady().then(() => {
   });
   notesService = notes;
   // Knowledge base (issue 20). PDF and DOCX are parsed in a separate process; text and Markdown here.
-  const knowledgeService = createKnowledgeService({
-    repo: knowledgeRepo,
-    parse: createKnowledgeParser(path.join(__dirname, 'knowledge-worker.js')),
-    onChanged: () => emit('knowledge:changed', undefined),
-  });
   const testKnowledge: NonNullable<TestHooks['knowledge']> | null =
     !app.isPackaged && process.env.SIDEGLASS_TEST_HOOKS === '1' ? { files: null } : null;
   detectionService = createDetectionService({
@@ -533,13 +531,17 @@ void app.whenReady().then(() => {
               .then(() => history.clear())
               .then((state) => {
                 forgetSession();
+                // The key was replaced: the search index of the old one is dropped.
+                knowledgeService.invalidate();
                 emit('conversations:changed', undefined);
+                emit('knowledge:changed', undefined);
                 return state;
               });
           },
         },
         (state) => {
           log.info('history', state.state === 'ready' ? 'ready' : `locked_${state.reason}`);
+          knowledgeService.invalidate();
           emit('history:changed', state);
         },
       ),
@@ -669,7 +671,10 @@ void app.whenReady().then(() => {
           },
           clearModelCache: () => PROVIDER_IDS.forEach((provider) => modelCatalog.invalidate(provider)),
           clearCustomModes: () => void modeRepo.deleteCustom(),
-          clearKnowledge: () => void knowledgeRepo.deleteAll(),
+          clearKnowledge: () => {
+            knowledgeRepo.deleteAll();
+            knowledgeService.invalidate();
+          },
           announce: async () => {
             log.info('data', 'cleared_all');
             const state = history.current();

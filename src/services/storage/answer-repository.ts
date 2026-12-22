@@ -9,6 +9,7 @@ import {
 import { AppFailure, ERROR_CODES, type ErrorCode } from '../../shared/errors';
 import { PROVIDER_IDS, type ProviderId } from '../../shared/providers';
 import { FieldCipherError, type FieldCipher, type FieldPlace } from './field-cipher';
+import { parseRefs } from './knowledge-refs';
 
 export interface AnswerRepositoryOptions {
   db: DatabaseSync;
@@ -29,6 +30,7 @@ export interface NewAnswer {
   /** `answer@2` */
   promptVersion: string;
   modeId: string | null;
+  knowledgeRefs?: string[];
 }
 
 export interface AnswerPatch {
@@ -66,6 +68,7 @@ interface Row {
   model: string | null;
   prompt_version: string;
   mode_id: string | null;
+  knowledge_refs: string | null;
   content: Uint8Array;
   status: string;
   error_code: string | null;
@@ -131,6 +134,7 @@ export function createAnswerRepository(options: AnswerRepositoryOptions): Answer
       model: row.model,
       promptVersion: row.prompt_version,
       modeId: row.mode_id,
+      knowledgeRefs: parseRefs(row.knowledge_refs),
       errorCode: asCode(row.error_code),
       firstTokenMs: row.first_token_ms,
       totalMs: row.total_ms,
@@ -154,8 +158,8 @@ export function createAnswerRepository(options: AnswerRepositoryOptions): Answer
         const id = options.newId();
         const cipher = options.cipher();
         db.prepare(
-          `INSERT INTO ai_responses (id, session_id, event_id, parent_id, kind, question, provider, model, prompt_version, mode_id, content, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'streaming', ?)`,
+          `INSERT INTO ai_responses (id, session_id, event_id, parent_id, kind, question, provider, model, prompt_version, mode_id, knowledge_refs, content, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'streaming', ?)`,
         ).run(
           id,
           input.sessionId,
@@ -167,6 +171,7 @@ export function createAnswerRepository(options: AnswerRepositoryOptions): Answer
           input.model,
           input.promptVersion,
           input.modeId,
+          input.knowledgeRefs && input.knowledgeRefs.length > 0 ? JSON.stringify(input.knowledgeRefs) : null,
           cipher.encrypt(place('content', id, input.sessionId), ''),
           options.now(),
         );

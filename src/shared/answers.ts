@@ -38,6 +38,8 @@ export const AnswerResponseSchema = z.strictObject({
   promptVersion: z.string(),
   /** The mode the answer was made with (issue 17), or null for an answer made before modes. */
   modeId: z.string().nullable(),
+  /** The ids of the knowledge items whose excerpts went into the request (issue 20), in marker order. */
+  knowledgeRefs: z.array(z.string()),
   errorCode: z.enum(ERROR_CODES).nullable(),
   firstTokenMs: z.number().int().nullable(),
   totalMs: z.number().int().nullable(),

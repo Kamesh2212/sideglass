@@ -13,6 +13,7 @@ import type { KnowledgeRepository } from '../storage/knowledge-repository';
 import { chunkText } from './chunker';
 import type { ParseBytes } from './parser-host';
 import { decodeText, kindOf, normalizeText, type FileKind } from './parsers';
+import { createRetriever, type KnowledgeSnippet } from './retriever';
 
 export interface KnowledgeServiceDeps {
   repo: KnowledgeRepository;
@@ -31,6 +32,10 @@ export interface KnowledgeService {
   delete(id: string): void;
   list(): KnowledgeItem[];
   preview(id: string): KnowledgePreview;
+  /** The best excerpts for a question, for the prompt. Empty while the history is locked. Never throws. */
+  retrieve(query: string): KnowledgeSnippet[];
+  /** Drops the in-memory search index: after the history was locked or cleared. */
+  invalidate(): void;
 }
 
 const codeOf = (error: unknown): ErrorCode => (error instanceof AppFailure ? error.error.code : 'knowledge_unreadable');
@@ -44,6 +49,11 @@ function titleOf(fileName: string): string {
 
 export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeService {
   const { repo } = deps;
+  const retriever = createRetriever(() => repo.chunks());
+  const changed = (): void => {
+    retriever.invalidate();
+    deps.onChanged();
+  };
   /** Additions run one at a time, so the limits are checked against the true totals. */
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
@@ -108,7 +118,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         try {
           for (const file of paths) items.push(await addOne(file));
         } finally {
-          if (items.length > 0) deps.onChanged();
+          if (items.length > 0) changed();
         }
         return items;
       }),
@@ -127,7 +137,7 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
           errorCode: null,
           chunks: chunkText(clean),
         });
-        deps.onChanged();
+        changed();
         return item;
       }),
 
@@ -137,22 +147,24 @@ export function createKnowledgeService(deps: KnowledgeServiceDeps): KnowledgeSer
         if (current.sourceType !== 'note') throw new AppFailure('invalid_request', 'Only notes can be edited.');
         const clean = checkNote(text, current.charCount);
         const item = repo.replaceNote(id, { title, body: clean, charCount: clean.length, chunks: chunkText(clean) });
-        deps.onChanged();
+        changed();
         return item;
       }),
 
     rename(id, title) {
       const item = repo.rename(id, title);
-      deps.onChanged();
+      changed();
       return item;
     },
 
     delete(id) {
       repo.delete(id);
-      deps.onChanged();
+      changed();
     },
 
     list: () => repo.list(),
     preview: (id) => repo.preview(id),
+    retrieve: (query) => retriever.search(query),
+    invalidate: () => retriever.invalidate(),
   };
 }

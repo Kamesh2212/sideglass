@@ -23,6 +23,7 @@ const msg = (over: Partial<Message> & { id: string; seq: number }): Message => (
   model: 'm',
   errorCode: null,
   stopReason: null,
+  knowledgeRefs: [],
   createdAt: 1,
   ...over,
 });

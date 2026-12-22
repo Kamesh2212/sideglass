@@ -44,6 +44,7 @@ import {
   ModeSchema,
   ModeInputSchema,
   ModesIdRequestSchema,
+  ModesSetKnowledgeRequestSchema,
   ModesUpdateRequestSchema,
   type Mode,
   type ModeInput,
@@ -276,6 +277,8 @@ export const contract = {
   'modes:create': { request: ModeInputSchema, response: ModeSchema },
   'modes:update': { request: ModesUpdateRequestSchema, response: ModeSchema },
   // Deleting the selected mode selects the default one.
+  // The only change a built-in mode allows (and a custom one too): its "use knowledge" switch.
+  'modes:setKnowledge': { request: ModesSetKnowledgeRequestSchema, response: ModeSchema },
   'modes:delete': { request: ModesIdRequestSchema, response: z.null() },
   'modes:duplicate': { request: ModesIdRequestSchema, response: ModeSchema },
   // Screen context (issue 18). All of them fail with `screen_context_off` while the setting is off. Images stay in the
@@ -496,6 +499,7 @@ export interface SideglassApi {
     list(): Promise<Result<Mode[]>>;
     create(input: ModeInput): Promise<Result<Mode>>;
     update(request: ModesUpdateRequest): Promise<Result<Mode>>;
+    setKnowledge(id: string, useKnowledge: boolean): Promise<Result<Mode>>;
     delete(id: string): Promise<Result<null>>;
     duplicate(id: string): Promise<Result<Mode>>;
     onChanged(listener: () => void): () => void;

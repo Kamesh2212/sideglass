@@ -53,6 +53,8 @@ export const ModeInputSchema = z.strictObject({
   layout: ModeLayoutSchema,
   language: ModeLanguageSchema.nullable(),
   hintOnly: z.boolean(),
+  /** Add excerpts of the user's knowledge base to answers and chat (issue 20). Off until the user turns it on. */
+  useKnowledge: z.boolean(),
 });
 export type ModeInput = z.infer<typeof ModeInputSchema>;
 
@@ -66,4 +68,6 @@ export type Mode = z.infer<typeof ModeSchema>;
 
 export const ModesUpdateRequestSchema = ModeInputSchema.extend({ id: IdSchema });
 export type ModesUpdateRequest = z.infer<typeof ModesUpdateRequestSchema>;
+/** The one thing a built-in mode lets the user change. */
+export const ModesSetKnowledgeRequestSchema = z.strictObject({ id: IdSchema, useKnowledge: z.boolean() });
 export const ModesIdRequestSchema = z.strictObject({ id: IdSchema });

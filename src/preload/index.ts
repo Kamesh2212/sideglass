@@ -153,6 +153,7 @@ const api: SideglassApi = {
     list: () => invoke('modes:list', undefined),
     create: (input) => invoke('modes:create', input),
     update: (request) => invoke('modes:update', request),
+    setKnowledge: (id, useKnowledge) => invoke('modes:setKnowledge', { id, useKnowledge }),
     delete: (id) => invoke('modes:delete', { id }),
     duplicate: (id) => invoke('modes:duplicate', { id }),
     onChanged: (listener) => subscribe('modes:changed', () => listener()),

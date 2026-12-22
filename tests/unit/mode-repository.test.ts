@@ -25,6 +25,7 @@ const input = (over: Partial<ModeInput> = {}): ModeInput => ({
   layout: 'coding',
   language: 'Go',
   hintOnly: true,
+  useKnowledge: false,
   ...over,
 });
 const code = (work: () => unknown) => {
@@ -171,5 +172,40 @@ describe('modes handlers and contract', () => {
   it('the selected mode is a setting the page may change', () => {
     expect(RendererSettingsPatchSchema.safeParse({ selectedModeId: 'coding' }).success).toBe(true);
     expect(SettingsPatchSchema.safeParse({ selectedModeId: '' }).success).toBe(false);
+  });
+});
+
+describe('use knowledge (issue 20)', () => {
+  it('is off for every built-in mode after the migration', () => {
+    expect(repo.list().every((m) => m.isBuiltin && !m.useKnowledge)).toBe(true);
+  });
+
+  it('can be switched on for a built-in mode, which stays otherwise locked', () => {
+    const changed = repo.setUseKnowledge('coding', true);
+    expect(changed).toMatchObject({ id: 'coding', useKnowledge: true, isBuiltin: true, name: 'Coding' });
+    expect(repo.get('coding').useKnowledge).toBe(true);
+    expect(repo.get('general').useKnowledge).toBe(false);
+    expect(code(() => repo.update('coding', input()))).toBe('invalid_request');
+    expect(repo.setUseKnowledge('coding', false).useKnowledge).toBe(false);
+  });
+
+  it('is saved with a custom mode, kept by an update and copied by duplicate', () => {
+    const made = repo.create(input({ useKnowledge: true }));
+    expect(made.useKnowledge).toBe(true);
+    expect(repo.update(made.id, input({ name: 'Renamed', useKnowledge: false })).useKnowledge).toBe(false);
+    repo.setUseKnowledge(made.id, true);
+    expect(repo.duplicate(made.id).useKnowledge).toBe(true);
+    expect(repo.duplicate('coding').useKnowledge).toBe(false);
+  });
+
+  it('refuses an unknown mode', () => {
+    expect(code(() => repo.setUseKnowledge('nope', true))).toBe('not_found');
+  });
+
+  it('the contract channel validates its request', () => {
+    const request = contract['modes:setKnowledge'].request;
+    expect(request.safeParse({ id: 'coding', useKnowledge: true }).success).toBe(true);
+    expect(request.safeParse({ id: 'coding' }).success).toBe(false);
+    expect(request.safeParse({ id: 'coding', useKnowledge: true, name: 'x' }).success).toBe(false);
   });
 });

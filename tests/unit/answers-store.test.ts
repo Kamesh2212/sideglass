@@ -25,6 +25,7 @@ const response = (over: Partial<AnswerResponse> = {}): AnswerResponse => ({
   model: 'gpt-5.4-mini',
   promptVersion: 'answer@2',
   modeId: null,
+  knowledgeRefs: [],
   errorCode: null,
   firstTokenMs: null,
   totalMs: null,

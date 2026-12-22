@@ -14,6 +14,8 @@ interface ModesState {
   /** Each returns the error text, or null when it worked. */
   create(input: ModeInput): Promise<string | null>;
   update(id: string, input: ModeInput): Promise<string | null>;
+  /** The one change a built-in mode allows. */
+  setKnowledge(id: string, useKnowledge: boolean): Promise<string | null>;
   remove(id: string): Promise<string | null>;
   duplicate(id: string): Promise<string | null>;
 }
@@ -57,6 +59,7 @@ export const useModesStore = create<ModesState>((set, get) => {
     },
     create: (input) => run(() => window.sideglass.modes.create(input)),
     update: (id, input) => run(() => window.sideglass.modes.update({ id, ...input })),
+    setKnowledge: (id, useKnowledge) => run(() => window.sideglass.modes.setKnowledge(id, useKnowledge)),
     remove: (id) => run(() => window.sideglass.modes.delete(id)),
     duplicate: (id) => run(() => window.sideglass.modes.duplicate(id)),
   };

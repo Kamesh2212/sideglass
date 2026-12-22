@@ -90,6 +90,7 @@ export const otherHandlerStubs: Pick<
   | 'modes:list'
   | 'modes:create'
   | 'modes:update'
+  | 'modes:setKnowledge'
   | 'modes:delete'
   | 'modes:duplicate'
   | 'screen:listSources'
@@ -199,6 +200,9 @@ export const otherHandlerStubs: Pick<
     throw new Error('not used in this test');
   },
   'modes:update': () => {
+    throw new Error('not used in this test');
+  },
+  'modes:setKnowledge': () => {
     throw new Error('not used in this test');
   },
   'modes:delete': () => null,

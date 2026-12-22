@@ -16,6 +16,7 @@ import type { AIImage, AIMessage, AIProvider } from '../ai/types';
 import { IMAGE_MARKER } from '../../shared/screen';
 import { EMIT_INTERVAL_MS, MAX_REPLY_LENGTH, safeEnd, SAVE_INTERVAL_MS, type Timers } from '../chat/chat-service';
 import { createContextManager, type ThreadTurn } from '../context/context-manager';
+import type { KnowledgeSnippet } from '../knowledge/retriever';
 import { renderPrompt, type AnswerPromptId } from '../prompts/templates';
 import type { AnswerRepository } from '../storage/answer-repository';
 import type { DetectionRepository } from '../storage/detection-repository';
@@ -45,6 +46,8 @@ export interface AnswerServiceDeps {
   settings: () => AnswerSettings;
   /** The selected mode of now (issue 17); the default mode when the selection is gone. Without it no mode applies. */
   mode?: () => Mode | null;
+  /** Issue 20: the best excerpts of the user's documents for a query. Asked only when the mode uses knowledge. */
+  knowledge?: (query: string) => KnowledgeSnippet[];
   /** Issue 18: an image id to the image for one request, forgotten in the same step. Throws `image_not_available`. */
   takeImage?: (imageId: string, provider: ProviderId) => AIImage;
   /** A failing or missing window must never stop an answer: errors from this are swallowed. */
@@ -84,6 +87,7 @@ interface Active {
   eventId: string | null;
   provider: ProviderId;
   model: string;
+  knowledgeRefs: string[];
   request: { model: string; system: string; messages: AIMessage[]; maxOutputTokens: number };
   text: string;
   emitted: number;
@@ -106,7 +110,10 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
     setTimeout: (callback, ms) => setTimeout(callback, ms),
     clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   };
-  const contextManager = createContextManager({ segments: (sessionId) => deps.segments(sessionId) });
+  const contextManager = createContextManager({
+    segments: (sessionId) => deps.segments(sessionId),
+    ...(deps.knowledge ? { knowledge: deps.knowledge } : {}),
+  });
   /** One running answer per session. */
   const active = new Map<string, Active>();
   let closed = false;
@@ -236,6 +243,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       model: a.model,
       promptVersion: '',
       modeId: null,
+      knowledgeRefs: a.knowledgeRefs,
       errorCode: 'storage_failed',
       firstTokenMs: a.firstTokenMs,
       totalMs: null,
@@ -322,6 +330,8 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       preferences: { contextSeconds: settings.contextSeconds },
       mode,
     });
+    // The documents the request used, once each, in marker order.
+    const knowledgeRefs = [...new Set((context.knowledge ?? []).map((s) => s.itemId))];
     const rendered = renderPrompt({
       id: plan.promptId,
       context,
@@ -343,6 +353,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       model: target.model,
       promptVersion: rendered.ref,
       modeId: mode?.id ?? null,
+      knowledgeRefs,
     });
     const a: Active = {
       sessionId: plan.sessionId,
@@ -350,6 +361,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       eventId: plan.eventId,
       provider: target.provider,
       model: target.model,
+      knowledgeRefs,
       request: {
         model: target.model,
         system: rendered.system,

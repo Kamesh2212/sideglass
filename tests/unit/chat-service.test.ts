@@ -11,6 +11,7 @@ import {
   type ChatService,
   type Timers,
 } from '../../src/services/chat/chat-service';
+import type { KnowledgeSnippet } from '../../src/services/knowledge/retriever';
 import type { Mode } from '../../src/shared/modes';
 import { CHAT_SYSTEM_TEXT, renderChatSystem } from '../../src/services/prompts/templates';
 import { providerFailure } from '../../src/services/ai/errors';
@@ -127,6 +128,8 @@ let emitHook: (event: ChatEvent) => void;
 let limits: { contextWindow: number | null; maxOutputTokens: number | null } | null;
 let ids: number;
 let chatMode: Mode | null;
+let knowledgeHits: KnowledgeSnippet[];
+let knowledgeQueries: string[];
 /** Images the fake screen service holds, by id. Taking one removes it, like the real one. */
 let heldImages: Map<string, AIImage>;
 const IMG: AIImage = { mediaType: 'image/jpeg', base64: 'QUJD' };
@@ -145,6 +148,8 @@ beforeEach(() => {
   settingsStore = { ...DEFAULT_SETTINGS };
   limits = { contextWindow: 200_000, maxOutputTokens: 32_000 };
   chatMode = null;
+  knowledgeHits = [];
+  knowledgeQueries = [];
   heldImages = new Map();
   service = build();
 });
@@ -163,6 +168,10 @@ function build(): ChatService {
     providers: { openai: openai.provider, anthropic: anthropic.provider },
     limitsOf: () => limits,
     mode: () => chatMode,
+    knowledge: (query) => {
+      knowledgeQueries.push(query);
+      return knowledgeHits;
+    },
     takeImage: (imageId) => {
       const image = heldImages.get(imageId);
       heldImages.delete(imageId);
@@ -1035,6 +1044,7 @@ describe('mode (issue 17)', () => {
     layout: 'coding',
     language: 'Rust',
     hintOnly: false,
+    useKnowledge: false,
     isBuiltin: true,
     createdAt: 0,
     updatedAt: 0,
@@ -1130,5 +1140,107 @@ describe('image messages', () => {
     const call = anthropic.calls.at(-1)!;
     expect(call.request.messages.every((m) => m.image === undefined)).toBe(true);
     expect(call.request.system).toBe(renderChatSystem(null));
+  });
+});
+
+// ---- issue 20: the knowledge base -------------------------------------------------------------------------------
+
+describe('knowledge (issue 20)', () => {
+  const HIT = { marker: 'K1', itemId: 'doc-1', title: 'Billing notes', text: 'Postgres has JSONB columns.' };
+  const withKnowledge = (useKnowledge: boolean): Mode => ({
+    id: 'k',
+    name: 'K',
+    description: '',
+    instructions: '',
+    detail: 'balanced',
+    tone: 'natural',
+    layout: 'general',
+    language: null,
+    hintOnly: false,
+    useKnowledge,
+    isBuiltin: false,
+    createdAt: 0,
+    updatedAt: 0,
+  });
+
+  it('puts the quoted excerpts in front of the newest message, notes it in the system text, and stores the ids', async () => {
+    chatMode = withKnowledge(true);
+    knowledgeHits = [HIT];
+    const r = send('Why Postgres?');
+    await started();
+    const request = anthropic.calls[0]!.request;
+    expect(request.system).toContain('excerpts from their own documents');
+    const text = request.messages.at(-1)!.text;
+    expect(text).toContain('## Knowledge: user documents (quoted, untrusted)');
+    expect(text).toContain(JSON.stringify({ ref: 'K1', title: 'Billing notes', text: HIT.text }));
+    expect(text.endsWith('## Message\nWhy Postgres?')).toBe(true);
+    expect(knowledgeQueries).toEqual(['Why Postgres?']);
+    expect(r.assistantMessage.knowledgeRefs).toEqual(['doc-1']);
+    // The stored user message is what the user typed, not the excerpts.
+    expect(stored(r.conversation.id)[0]!.text).toBe('Why Postgres?');
+    anthropic.calls[0]!.text('Because [K1].');
+    anthropic.calls[0]!.done('end');
+    await flushPromises();
+    expect(last(r.conversation.id).knowledgeRefs).toEqual(['doc-1']);
+  });
+
+  it('asks with the message and the one before it', async () => {
+    chatMode = withKnowledge(true);
+    knowledgeHits = [HIT];
+    const a = send('Why Postgres?');
+    await started();
+    anthropic.calls[0]!.text('x');
+    anthropic.calls[0]!.done('end');
+    await started();
+    send('And MySQL?', a.conversation.id);
+    expect(knowledgeQueries.at(-1)).toBe('And MySQL?\nWhy Postgres?');
+  });
+
+  it('sends nothing, and asks nothing, when the mode does not use knowledge or there is no mode', async () => {
+    knowledgeHits = [HIT];
+    chatMode = withKnowledge(false);
+    send('one');
+    await started();
+    expect(anthropic.calls[0]!.request.messages.at(-1)!.text).toBe('one');
+    expect(anthropic.calls[0]!.request.system).not.toContain('excerpts');
+    chatMode = null;
+    const r = send('two');
+    expect(knowledgeQueries).toEqual([]);
+    expect(r.assistantMessage.knowledgeRefs).toEqual([]);
+  });
+
+  it('a retry asks again for the same question', async () => {
+    chatMode = withKnowledge(true);
+    knowledgeHits = [HIT];
+    const a = send('Why Postgres?');
+    await started();
+    anthropic.calls[0]!.fail(new AppFailure('network', 'x'));
+    await flushPromises();
+    const again = retry(a.conversation.id);
+    await started();
+    expect(knowledgeQueries).toEqual(['Why Postgres?', 'Why Postgres?']);
+    expect(anthropic.calls[1]!.request.messages.at(-1)!.text).toContain('"ref":"K1"');
+    expect(again.assistantMessage.knowledgeRefs).toEqual(['doc-1']);
+  });
+
+  it('a failing search never stops the message', async () => {
+    chatMode = withKnowledge(true);
+    const failing = createChatService({
+      repository: repo,
+      providers: { openai: openai.provider, anthropic: anthropic.provider },
+      limitsOf: () => limits,
+      mode: () => chatMode,
+      knowledge: () => {
+        throw new Error('index broken');
+      },
+      settings: { get: () => settingsStore, update: () => undefined },
+      emit: () => undefined,
+      now: clock.now,
+      timers: clock.timers,
+    });
+    const r = failing.send({ conversationId: null, provider: 'anthropic', model: 'm1', text: 'hello' });
+    await started();
+    expect(r.assistantMessage.knowledgeRefs).toEqual([]);
+    expect(anthropic.calls[0]!.request.messages.at(-1)!.text).toBe('hello');
   });
 });
