@@ -3,7 +3,7 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 11 (Squirrel installer, icons, start with Windows). 736 unit (2 skipped) and 75 e2e pass. **All V1 issues merged.** Nothing active.
+- Last merged: issue 12 (audio capture: hidden capture window, mic + loopback, 16 kHz PCM16 frames). 790 unit (2 skipped), 82 e2e. Verdict: no native helper needed.
 - Next: milestone 3, issues 12-22 in order. Overnight: on report-started turns use `Agent` with `isolation: worktree` (start_session refused there). Merge locally after review; do not push.
 - Known: login item uses the versioned `app-x.y.z` exe path (breaks on update; fix with auto-update). Installer unsigned (SmartScreen warns).
 - Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
@@ -13,11 +13,10 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-- 12: session local_53f88509-5bdb-44e8-adde-fa3bf72c5672 (dev-12), Sonnet high (Hard: Electron permissions and audio). Brief `.claude/briefs/12.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-12 Audio capture feasibility and service (active)
 23 Transparent overlay, click-through and keyboard control
 13 Streaming transcription adapter
 14 Sessions, transcript storage and listening UI
@@ -64,6 +63,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 09 / 1 / approved (reviewed `index.ts` clear-data wiring): architect rerun: 723 unit and 67 e2e pass. Delete is refused while locked.
 - 10 / 1 / approved (full review of `log.ts`): architect rerun: 728 unit and 71 e2e pass (one flake on first run), fuse check ok.
 - 11 / 1 / approved (reviewed Squirrel gate in `index.ts`): architect rerun: 736 unit and 75 e2e pass.
+- 12 / 1 / approved (full review of `capture-permissions.ts`, `security.ts`): architect rerun 790 unit, 82 e2e. Notes for 13/14: loopback start can delay mic frames ~1 s (burst, no loss); e2e must never use `--use-fake-ui-for-media-stream` (bypasses permission handlers); permission-denied path only unit-tested.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
