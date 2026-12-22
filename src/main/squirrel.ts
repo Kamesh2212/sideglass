@@ -1,3 +1,13 @@
+import path from 'node:path';
+
+/**
+ * Squirrel's stable launcher: `Update.exe` sits one folder above the versioned `app-x.y.z` folder that holds the running
+ * executable, and it does not move when the app updates.
+ */
+export function updateExePath(execPath: string): string {
+  return path.join(path.dirname(path.dirname(execPath)), 'Update.exe');
+}
+
 /** Squirrel runs the app with `--squirrel-*` on install, update and uninstall; the app must do its job and quit. */
 export function isSquirrelUninstall(argv: readonly string[]): boolean {
   return argv[1] === '--squirrel-uninstall';

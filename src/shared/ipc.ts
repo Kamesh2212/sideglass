@@ -28,6 +28,7 @@ import {
 } from './conversations';
 import { DiagnosticsCopyResultSchema, DiagnosticsReportSchema, type DiagnosticsReport } from './diagnostics';
 import { UninstallPolicySchema, UninstallSetRequestSchema, type UninstallPolicy } from './uninstall';
+import { UpdateStatusSchema, type UpdateStatus } from './update';
 import { ResolvedThemeSchema, type ResolvedTheme } from './theme';
 import { SearchRequestSchema, SearchResultSchema, type SearchRequest, type SearchResult } from './search';
 import { DetectedEventSchema, type DetectedEvent } from './detection';
@@ -256,6 +257,11 @@ export const contract = {
   // Issue 22: what the uninstaller does with the data folder. Kept in a marker file, not in the database.
   'uninstall:get': { request: z.undefined(), response: UninstallPolicySchema },
   'uninstall:set': { request: UninstallSetRequestSchema, response: UninstallPolicySchema },
+  // Issue 24: automatic updates. `check` does nothing while updates are off; `restart` is refused with `busy` while
+  // listening and with `session_invalid_state` when no update is ready. Nothing restarts without this call.
+  'update:status': { request: z.undefined(), response: UpdateStatusSchema },
+  'update:check': { request: z.undefined(), response: UpdateStatusSchema },
+  'update:restart': { request: z.undefined(), response: z.undefined() },
   'theme:get': { request: z.undefined(), response: ResolvedThemeSchema },
   'search:query': { request: SearchRequestSchema, response: z.array(SearchResultSchema) },
   'knowledge:add': { request: z.undefined(), response: KnowledgeAddResultSchema },
@@ -350,6 +356,7 @@ export const events = {
   'knowledge:changed': z.undefined(),
   // The colours in use changed: the setting, or Windows when the setting is `system`.
   'theme:changed': ResolvedThemeSchema,
+  'update:changed': UpdateStatusSchema,
   // A mode was created, changed, deleted or duplicated, or all data was cleared. The page reloads the list.
   'modes:changed': z.undefined(),
   // A capture is being taken (`capturing`) or is over (`idle`).
@@ -500,6 +507,12 @@ export interface SideglassApi {
   uninstall: {
     get(): Promise<Result<UninstallPolicy>>;
     set(policy: UninstallPolicy): Promise<Result<UninstallPolicy>>;
+  };
+  update: {
+    status(): Promise<Result<UpdateStatus>>;
+    check(): Promise<Result<UpdateStatus>>;
+    restart(): Promise<Result<undefined>>;
+    onChanged(listener: (status: UpdateStatus) => void): () => void;
   };
   theme: {
     get(): Promise<Result<ResolvedTheme>>;

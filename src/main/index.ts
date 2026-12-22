@@ -1,6 +1,7 @@
 import squirrelHandled from 'electron-squirrel-startup';
 import {
   app,
+  autoUpdater,
   dialog,
   globalShortcut,
   ipcMain,
@@ -74,7 +75,11 @@ import { createSettingsService } from './settings-service';
 import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
-import { onSquirrelEvent } from './squirrel';
+import { onSquirrelEvent, updateExePath } from './squirrel';
+import { createUpdater, type AutoUpdaterLike } from './updater';
+import { resolveUpdateFeed } from './update-guard';
+import { createUpdateHandlers } from './ipc/update-handlers';
+import { EventEmitter } from 'node:events';
 import { deleteUserDataIfChosen, readUninstallPolicy, writeUninstallPolicy } from './uninstall-policy';
 import { HIDDEN_ARG, startLoginItem } from './login-item';
 import { installTestHooks, type TestHooks } from './test-hooks';
@@ -501,6 +506,37 @@ void app.whenReady().then(() => {
     },
   });
   const manager = windows;
+  // Automatic updates (issue 24): off until the user turns them on. Only a packaged copy installed by Squirrel can
+  // update; tests use a fake updater that never touches the network.
+  const updateExe = updateExePath(process.execPath);
+  const fakeUpdater =
+    !app.isPackaged && process.env.SIDEGLASS_TEST_HOOKS === '1'
+      ? Object.assign(new EventEmitter(), { calls: [] as string[] })
+      : null;
+  const updateFeed = resolveUpdateFeed(process.env);
+  const updater = createUpdater({
+    autoUpdater: fakeUpdater
+      ? ({
+          setFeedURL: (o: { url: string }) => void fakeUpdater.calls.push(`feed ${o.url}`),
+          checkForUpdates: () => void fakeUpdater.calls.push('check'),
+          quitAndInstall: () => void fakeUpdater.calls.push('restart'),
+          on: (event: string, listener: (...args: unknown[]) => void) => fakeUpdater.on(event, listener),
+        } as AutoUpdaterLike)
+      : autoUpdater,
+    settings,
+    supported: fakeUpdater !== null || (app.isPackaged && fs.existsSync(updateExe)),
+    feedUrl: updateFeed.url,
+    isListening: () => sessionsManager.isActive(),
+    now: Date.now,
+    timers: {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clear: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    },
+    onStatus: (status) => emit('update:changed', status),
+    onLog: (event) => log.info('update', event),
+  });
+  updater.start();
   /** After all history was deleted, a finished session is no longer "the last one". */
   const forgetSession = () => {
     const current = sessionsManager.runtime().session;
@@ -658,6 +694,7 @@ void app.whenReady().then(() => {
         }
         return policy;
       },
+      ...createUpdateHandlers(updater),
       ...createThemeHandlers(themeService),
       ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({
@@ -888,6 +925,7 @@ void app.whenReady().then(() => {
       setSystemTheme: (dark) => themeService.setSystemOverride(dark),
       ...(testScreen ? { screen: testScreen } : {}),
       ...(testKnowledge ? { knowledge: testKnowledge } : {}),
+      ...(fakeUpdater ? { update: fakeUpdater } : {}),
     },
   );
   if (showWhenReady) manager.show();

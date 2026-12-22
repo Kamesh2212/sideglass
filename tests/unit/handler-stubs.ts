@@ -90,6 +90,9 @@ export const otherHandlerStubs: Pick<
   | 'search:query'
   | 'theme:get'
   | 'uninstall:get'
+  | 'update:status'
+  | 'update:check'
+  | 'update:restart'
   | 'uninstall:set'
   | 'diagnostics:get'
   | 'diagnostics:copy'
@@ -191,6 +194,9 @@ export const otherHandlerStubs: Pick<
   'search:query': () => [],
   'theme:get': () => 'light',
   'uninstall:get': () => 'keep',
+  'update:status': () => ({ enabled: false, supported: false, phase: 'idle', lastCheck: null, result: null }),
+  'update:check': () => ({ enabled: false, supported: false, phase: 'idle', lastCheck: null, result: null }),
+  'update:restart': () => undefined,
   'uninstall:set': ({ policy }) => policy,
   'diagnostics:get': () => {
     throw new Error('not used in this test');

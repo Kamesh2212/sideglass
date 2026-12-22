@@ -20,6 +20,8 @@ export interface TestHooks {
   setSystemTheme?: (dark: boolean | null) => void;
   /** Knowledge base (issue 20): with `files` set, the "add documents" dialog returns these paths instead of opening. */
   knowledge?: { files: string[] | null };
+  /** Issue 24: a fake Squirrel updater. `calls` records what the app asked of it; `emit('update-downloaded')` and so on answer. */
+  update?: { calls: string[]; emit(event: string, ...args: unknown[]): boolean };
   screen?: { image: string | null; uploadFile: string | null; captureDelayMs: number };
 }
 
