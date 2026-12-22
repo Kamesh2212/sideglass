@@ -164,6 +164,8 @@ describe('emitter', () => {
       'chat:event',
       'conversations:changed',
       'audio:status',
+      'transcription:segment',
+      'transcription:status',
     ]);
   });
 });

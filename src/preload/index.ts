@@ -91,6 +91,13 @@ const api: SideglassApi = {
     status: () => invoke('audio:status', undefined),
     onStatus: (listener) => subscribe('audio:status', listener),
   },
+  transcription: {
+    start: (sessionId) => invoke('transcription:start', { sessionId }),
+    stop: () => invoke('transcription:stop', undefined),
+    status: () => invoke('transcription:status', undefined),
+    onSegment: (listener) => subscribe('transcription:segment', listener),
+    onStatus: (listener) => subscribe('transcription:status', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

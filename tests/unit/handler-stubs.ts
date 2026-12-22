@@ -8,6 +8,8 @@ const shortcutStatuses = Object.fromEntries(
 ) as Record<ShortcutName, { accelerator: string; registered: boolean }>;
 
 const idleSource = { state: 'idle', error: null, droppedFrames: 0, framesReceived: 0 } as const;
+const idleStream = { state: 'idle', error: null, droppedFrames: 0 } as const;
+const transcriptionStatus = { active: false, sessionId: null, microphone: idleStream, system: idleStream } as const;
 const audioStatus = { microphone: idleSource, system: idleSource } as const;
 
 const credentialsStatus = {
@@ -51,6 +53,9 @@ export const otherHandlerStubs: Pick<
   | 'audio:start'
   | 'audio:stop'
   | 'audio:status'
+  | 'transcription:start'
+  | 'transcription:stop'
+  | 'transcription:status'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -92,6 +97,9 @@ export const otherHandlerStubs: Pick<
   'audio:start': () => audioStatus,
   'audio:stop': () => audioStatus,
   'audio:status': () => audioStatus,
+  'transcription:start': () => transcriptionStatus,
+  'transcription:stop': () => transcriptionStatus,
+  'transcription:status': () => transcriptionStatus,
   'models:list': ({ provider }) => ({
     provider,
     models: [],

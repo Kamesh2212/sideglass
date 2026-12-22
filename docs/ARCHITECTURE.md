@@ -54,6 +54,34 @@ Frames go to main over one channel (`audio-capture:frame`), are checked by `pars
 `AudioCaptureService` (`src/services/audio/`), which keeps a bounded queue per source (250 frames) and counts dropped
 frames. No audio is stored or logged. Measurements: `docs/audio-feasibility.md`.
 
+Live transcription (issue 13) is `src/services/transcription/`. `TranscriptionService` listens to `AudioCaptureService.onFrame`
+and opens one stream per source on its first frame (so the source is known without diarisation). Each stream is a
+provider-neutral `TranscriptionProvider` (`connect`, `sendAudio`, `onSegment`, `onError`, `close`). The service keeps
+partials in memory only, assigns one rising `seq` (from 1) to final segments across both sources, delivers each final
+once, and drops everything that arrives after `stop`. A failed stream stops alone: audio capture is never touched.
+Main exposes `transcription:start { sessionId }`, `:stop`, `:status` and the events `transcription:segment` and
+`transcription:status`; issue 14 adds the session UI and storage.
+
+OpenAI realtime transcription (`openai-realtime.ts`), checked 2026-12-22 on developers.openai.com
+(`/api/docs/guides/realtime-transcription`, `/api/reference/resources/realtime`):
+- URL `wss://api.openai.com/v1/realtime?intent=transcription`, header `Authorization: Bearer <key>`, no `OpenAI-Beta`.
+- Config event `session.update` with `session.type: "transcription"`, `audio.input.format {type: "audio/pcm", rate: 24000}`,
+  `transcription.model: "gpt-transcribe"`, `turn_detection {type: "server_vad", ...}`. **24 kHz only**: the 16 kHz frames
+  are upsampled in `resample.ts`. Appends are `input_audio_buffer.append` with base64 PCM16, 100 ms (5 frames) each.
+- Events: `conversation.item.input_audio_transcription.delta` (partial, by `item_id`), `.completed` (final),
+  `.failed`, `error`. Items are matched by `item_id`, not by arrival order.
+- Model choice: `gpt-live-transcribe` is the docs' recommended live model but does not support voice activity detection;
+  `gpt-transcribe` does stream deltas. Whisper-1 and the GPT-4o transcription models are announced to shut down on
+  2027-02-26. **Not confirmed by the docs and to be checked with a real key:** that `gpt-transcribe` accepts
+  `server_vad`, and the error codes `invalid_api_key` and `rate_limit_exceeded` (the 401 and 429 handshake statuses are
+  plain HTTP). Speaker labels: `gpt-live-transcribe` returns none; a `speaker` is kept only if a provider event sends one.
+- Network: `ws` (pinned) opens the socket in main (Node's own `WebSocket` sends the header but hides the HTTP status of a
+  refused upgrade, which the 401/429 codes need). `realtime-guard.ts` allows only that URL, plus the local
+  `ws://127.0.0.1:<port>/openai/v1/realtime` test server in unpackaged builds (`SIDEGLASS_TEST_AI_BASE_URL`).
+- Reconnect after a drop: 3 attempts after 0.5 s, 1 s and 2 s; frames wait in a 5 s queue (oldest dropped and counted).
+  Then `transcription_disconnected`; other codes: `transcription_auth` (401, never retried), `transcription_rate_limited`
+  (429), `transcription_failed`. Logs hold the area and code only (`transcription transcription_disconnected`).
+
 ## 5. Folders
 ```
 src/
@@ -100,6 +128,7 @@ derive their types from it, so a mismatch fails the build.
 | history | `history:status`, `history:clear` (state of the key that protects conversations) |
 | chat | `chat:send`, `chat:stop`, `chat:retry` |
 | audio | `audio:listMicrophones`, `audio:start`, `audio:stop`, `audio:status`; event `audio:status` |
+| transcription | `transcription:start`, `:stop`, `:status`; events `transcription:segment`, `transcription:status` |
 | conversations | `conversations:list`, `:get`, `:rename`, `:delete`, `:delete-all`, `:export` |
 | app | `app:info`, `app:clear-data` |
 
@@ -200,7 +229,7 @@ raw HTML disabled, no remote images, and links opened in the browser only for `h
 - The capture window's CSP is the app CSP plus `worker-src 'self'` (the bundled AudioWorklet module, never `blob:`)
 - Fuses when packaged: no run-as-node, no `NODE_OPTIONS`, no inspector arguments, asar integrity on, only load from asar
 - Logs: time, area, error code. Never keys, prompts, replies, titles or request bodies. Rotated at 1 MB, 3 files
-- No telemetry. Network traffic goes only to the two AI providers
+- No telemetry. Network traffic goes only to the two AI providers (OpenAI's realtime WebSocket host included)
 
 ## 13. Testing
 | Level | Tool | Covers |

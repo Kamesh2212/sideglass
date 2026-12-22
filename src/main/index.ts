@@ -24,6 +24,7 @@ import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createAudioHandlers } from './ipc/audio-handlers';
+import { createTranscriptionHandlers } from './ipc/transcription-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { clearAllData } from './clear-data';
 import { createChatHandlers } from './ipc/chat-handlers';
@@ -53,6 +54,9 @@ import { buildTrayMenuTemplate, createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
 import { createAudioCaptureService } from '../services/audio/audio-capture-service';
+import { resolveRealtimeUrl } from '../services/ai/endpoints';
+import { createOpenAIRealtimeProvider } from '../services/transcription/openai-realtime';
+import { createTranscriptionService, type TranscriptionService } from '../services/transcription/transcription-service';
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
@@ -95,6 +99,7 @@ let database: DatabaseSync | null = null;
 let chatService: ChatService | null = null;
 let windows: WindowManager | null = null;
 let captureWindow: ReturnType<typeof createCaptureWindow> | null = null;
+let transcriptionService: TranscriptionService | null = null;
 let tray: TrayHandle | null = null;
 /** A second launch can arrive before the window exists; it is shown as soon as it does. */
 let showWhenReady = false;
@@ -214,6 +219,22 @@ void app.whenReady().then(() => {
     onError: (_source, code) => log.warn('audio', code),
   });
   audio.onStatus((status) => emit('audio:status', status));
+  const realtimeUrl = resolveRealtimeUrl({ isPackaged: app.isPackaged, env: process.env });
+  const transcription = createTranscriptionService({
+    audio,
+    createProvider: () =>
+      createOpenAIRealtimeProvider({
+        getKey: () => providerKeys.getKey('openai'),
+        url: realtimeUrl,
+        allowLocalTest: !app.isPackaged,
+      }),
+    now: Date.now,
+    onSegment: (segment) => emit('transcription:segment', segment),
+    onStatus: (status) => emit('transcription:status', status),
+    // Code only, never text.
+    onFailure: (_source, code) => log.warn('transcription', code),
+  });
+  transcriptionService = transcription;
   startAudioProbe({ isPackaged: app.isPackaged, env: process.env, audio, getMetrics: () => app.getAppMetrics() });
   windows = createWindowManager({
     settings,
@@ -292,6 +313,7 @@ void app.whenReady().then(() => {
         },
       ),
       ...createAudioHandlers(audio),
+      ...createTranscriptionHandlers(transcription),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
       ...createConversationHandlers({
@@ -316,6 +338,7 @@ void app.whenReady().then(() => {
         now: () => new Date(),
       }),
       'app:clearAllData': async () => {
+        await transcription.stop();
         await clearAllData({
           chat,
           history,
@@ -388,6 +411,7 @@ app.on('before-quit', () => {
   windows?.markQuitting();
   captureWindow?.destroy();
   chatService?.shutdown();
+  void transcriptionService?.stop();
 });
 
 app.on('will-quit', () => {
@@ -402,6 +426,7 @@ app.on('will-quit', () => {
   database = null;
   chatService = null;
   captureWindow = null;
+  transcriptionService = null;
 });
 
 // Closing the window only hides it; the tray keeps the app alive. Quit is in the tray menu.
