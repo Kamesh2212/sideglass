@@ -13,7 +13,18 @@ import {
   type ChatStarted,
   type ConversationWithMessages,
 } from './chat';
-import { MessageSchema, type Message } from './conversations';
+import {
+  ConversationSchema,
+  ConversationsDeleteRequestSchema,
+  ConversationsExportRequestSchema,
+  ConversationsRenameRequestSchema,
+  ExportResultSchema,
+  MessageSchema,
+  type Conversation,
+  type ExportFormat,
+  type ExportResult,
+  type Message,
+} from './conversations';
 import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import {
@@ -77,6 +88,15 @@ export const contract = {
   'chat:retry': { request: ChatRetryRequestSchema, response: ChatStartedSchema },
   'conversations:get': { request: ConversationsGetRequestSchema, response: ConversationWithMessagesSchema },
   'conversations:latest': { request: z.undefined(), response: ConversationWithMessagesSchema.nullable() },
+  // Newest first, no messages. Fails with `history_locked` while the history cannot be read.
+  'conversations:list': { request: z.undefined(), response: z.array(ConversationSchema) },
+  'conversations:rename': { request: ConversationsRenameRequestSchema, response: ConversationSchema },
+  // Stops a running reply in it first.
+  'conversations:delete': { request: ConversationsDeleteRequestSchema, response: z.null() },
+  // The save dialog and the file write happen in main; the content never reaches the page.
+  'conversations:export': { request: ConversationsExportRequestSchema, response: ExportResultSchema },
+  // History, both API keys, settings and the model cache. The app keeps running.
+  'app:clearAllData': { request: z.undefined(), response: z.null() },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -89,6 +109,8 @@ export const events = {
   'credentials:changed': CredentialsStatusSchema,
   'history:changed': HistoryStateSchema,
   'chat:event': ChatEventSchema,
+  // After a conversation was created, renamed or deleted, or all data was cleared. The page reloads its list.
+  'conversations:changed': z.undefined(),
 } as const;
 
 export type Events = typeof events;
@@ -110,6 +132,8 @@ export interface SideglassApi {
     info(): Promise<Result<ResponseOf<'app:info'>>>;
     /** Only `https:` links of at most 2048 characters open; anything else returns an error. */
     openExternal(url: string): Promise<Result<undefined>>;
+    /** Deletes history, both keys, settings and the model cache. */
+    clearAllData(): Promise<Result<null>>;
   };
   settings: {
     get(): Promise<Result<Settings>>;
@@ -164,5 +188,10 @@ export interface SideglassApi {
   conversations: {
     get(id: string): Promise<Result<ConversationWithMessages>>;
     latest(): Promise<Result<ConversationWithMessages | null>>;
+    list(): Promise<Result<Conversation[]>>;
+    rename(id: string, title: string): Promise<Result<Conversation>>;
+    delete(id: string): Promise<Result<null>>;
+    export(id: string, format: ExportFormat): Promise<Result<ExportResult>>;
+    onChanged(listener: () => void): () => void;
   };
 }

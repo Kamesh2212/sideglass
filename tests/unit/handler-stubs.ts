@@ -31,6 +31,11 @@ export const otherHandlerStubs: Pick<
   | 'chat:retry'
   | 'conversations:get'
   | 'conversations:latest'
+  | 'conversations:list'
+  | 'conversations:rename'
+  | 'conversations:delete'
+  | 'conversations:export'
+  | 'app:clearAllData'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -58,6 +63,13 @@ export const otherHandlerStubs: Pick<
     throw new Error('not used in this test');
   },
   'conversations:latest': () => null,
+  'conversations:list': () => [],
+  'conversations:rename': () => {
+    throw new Error('not used in this test');
+  },
+  'conversations:delete': () => null,
+  'conversations:export': () => ({ saved: false, path: null }),
+  'app:clearAllData': () => null,
   'models:list': ({ provider }) => ({
     provider,
     models: [],

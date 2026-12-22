@@ -23,6 +23,7 @@ const api: SideglassApi = {
   app: {
     info: () => invoke('app:info', undefined),
     openExternal: (url) => invoke('app:openExternal', { url }),
+    clearAllData: () => invoke('app:clearAllData', undefined),
   },
   settings: {
     get: () => invoke('settings:get', undefined),
@@ -71,6 +72,11 @@ const api: SideglassApi = {
   conversations: {
     get: (id) => invoke('conversations:get', { id }),
     latest: () => invoke('conversations:latest', undefined),
+    list: () => invoke('conversations:list', undefined),
+    rename: (id, title) => invoke('conversations:rename', { id, title }),
+    delete: (id) => invoke('conversations:delete', { id }),
+    export: (id, format) => invoke('conversations:export', { id, format }),
+    onChanged: (listener) => subscribe('conversations:changed', () => listener()),
   },
 };
 

@@ -50,8 +50,8 @@ describe('groupModels', () => {
       { provider: 'openai', model: 'custom' },
     );
     expect(groups.map((g) => [g.provider, g.models.map((m) => m.id)])).toEqual([
-      ['openai', ['custom', 'o1']],
       ['anthropic', ['a1']],
+      ['openai', ['custom', 'o1']],
     ]);
   });
   it('shows the chosen model while the lists are still loading', () => {

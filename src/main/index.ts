@@ -22,7 +22,10 @@ import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
+import { clearAllData } from './clear-data';
 import { createChatHandlers } from './ipc/chat-handlers';
+import { createConversationHandlers } from './ipc/conversation-handlers';
+import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
 import { createHistoryHandlers, withHistoryRefresh } from './ipc/history-handlers';
 import { createModelHandlers } from './ipc/model-handlers';
@@ -41,6 +44,8 @@ import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
+import { DEFAULT_SETTINGS } from '../shared/settings';
+import { PROVIDER_IDS } from '../shared/providers';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
 // Before anything can read them: the AI SDKs honour OPENAI_* and ANTHROPIC_* (address, headers, log level).
@@ -104,6 +109,7 @@ void app.whenReady().then(() => {
   const {
     providerKeys,
     history,
+    conversations,
     models: modelCatalog,
     chat,
   } = createServices({
@@ -178,13 +184,66 @@ void app.whenReady().then(() => {
           ...history,
           clear: () => {
             chat.abandonAll();
-            return history.clear();
+            return history.clear().then((state) => {
+              emit('conversations:changed', undefined);
+              return state;
+            });
           },
         },
         (state) => emit('history:changed', state),
       ),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
+      ...createConversationHandlers({
+        repo: conversations,
+        chat,
+        ensureReady: () => void history.cipher(),
+        chooseFile: async (defaultName, format) => {
+          const options = {
+            title: 'Export conversation',
+            defaultPath: defaultName,
+            filters:
+              format === 'markdown'
+                ? [{ name: 'Markdown', extensions: ['md'] }]
+                : [{ name: 'JSON', extensions: ['json'] }],
+          };
+          const window = manager.getWindow();
+          const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+          return result.canceled || !result.filePath ? null : result.filePath;
+        },
+        writeFile: writeTextFileAtomic,
+        onChanged: () => emit('conversations:changed', undefined),
+        now: () => new Date(),
+      }),
+      'app:clearAllData': async () => {
+        await clearAllData({
+          chat,
+          history,
+          providerKeys,
+          resetSettings: () => {
+            settings.update({ ...DEFAULT_SETTINGS });
+            try {
+              shortcuts.change(DEFAULT_SETTINGS.shortcut);
+            } catch {
+              // Taken by another program: the status line says so.
+            }
+            try {
+              capture.setEnabled(false);
+            } catch {
+              // The status shows requested and active apart.
+            }
+          },
+          clearModelCache: () => PROVIDER_IDS.forEach((provider) => modelCatalog.invalidate(provider)),
+          announce: async () => {
+            const state = history.current();
+            if (state) emit('history:changed', state);
+            emit('credentials:changed', await providerKeys.status());
+            emit('settings:changed', settings.get());
+            emit('conversations:changed', undefined);
+          },
+        });
+        return null;
+      },
     },
     (event) =>
       isTrustedFrame(

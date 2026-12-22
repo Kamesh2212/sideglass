@@ -32,6 +32,12 @@ interface ChatState {
   stop(): Promise<void>;
   retry(): Promise<void>;
   newChat(): void;
+  /** Opens a saved conversation. Resolves with an error message, or null. */
+  open(id: string): Promise<string | null>;
+  /** Replaces the open conversation's own record (after a rename). */
+  setConversation(conversation: Conversation): void;
+  /** The first-run state: no conversation and the default model. */
+  reset(): void;
   setTarget(target: ChatTarget): void;
   focusModel(): void;
   /** Exposed for tests and for `init`. */
@@ -218,6 +224,34 @@ export const useChatStore = create<ChatState>((set, get) => {
       ++reloadToken;
       held = [];
       set({ conversation: null, messages: [], trimmed: false, runningId: null, error: null });
+    },
+
+    async open(id) {
+      const token = ++reloadToken;
+      held = [];
+      const result = await window.sideglass.conversations.get(id);
+      if (token !== reloadToken) return null;
+      if (!result.ok) return result.error.message;
+      const { conversation, messages } = result.value;
+      const last = [...messages].reverse().find((m) => m.provider && m.model);
+      set({
+        conversation,
+        messages,
+        trimmed: false,
+        runningId: runningOf(messages),
+        error: null,
+        ...(last?.provider && last.model ? { target: { provider: last.provider, model: last.model } } : {}),
+      });
+      return null;
+    },
+
+    setConversation(conversation) {
+      if (get().conversation?.id === conversation.id) set({ conversation });
+    },
+
+    reset() {
+      get().newChat();
+      set({ target: DEFAULT_TARGET });
     },
 
     setTarget(target) {
