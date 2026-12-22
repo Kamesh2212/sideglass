@@ -13,7 +13,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-- 12: dev-12, Sonnet high (Hard: Electron permissions and audio). Brief `.claude/briefs/12.md`.
+- 12: session local_53f88509-5bdb-44e8-adde-fa3bf72c5672 (dev-12), Sonnet high (Hard: Electron permissions and audio). Brief `.claude/briefs/12.md`.
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
