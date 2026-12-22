@@ -70,6 +70,11 @@ export const MessagePatchSchema = z.strictObject({
   status: MessageStatusSchema.optional(),
   errorCode: z.enum(ERROR_CODES).nullable().optional(),
   stopReason: StopReasonSchema.nullable().optional(),
+  /** Issue 22: numbers only. */
+  firstTokenMs: z.number().int().min(0).nullable().optional(),
+  totalMs: z.number().int().min(0).nullable().optional(),
+  inputTokens: z.number().int().min(0).nullable().optional(),
+  outputTokens: z.number().int().min(0).nullable().optional(),
 });
 export type MessagePatch = z.infer<typeof MessagePatchSchema>;
 

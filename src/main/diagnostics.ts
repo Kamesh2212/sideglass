@@ -5,6 +5,7 @@ import type { DiagnosticsReport } from '../shared/diagnostics';
 import type { HistoryState } from '../shared/history';
 import type { ProviderId } from '../shared/providers';
 import type { TranscriptionStatus } from '../shared/transcription';
+import type { UsageReport } from '../shared/usage';
 
 export interface DiagnosticsSources {
   app: { version: string; electron: string; windowsBuild: number };
@@ -17,6 +18,9 @@ export interface DiagnosticsSources {
   transcription: () => TranscriptionStatus;
   capture: () => CaptureStatus;
   log: () => string[];
+  usage: () => UsageReport;
+  /** The last lines of the crash log; may throw. */
+  crashes: () => string[];
   now: () => number;
 }
 
@@ -51,6 +55,24 @@ export async function collectDiagnostics(src: DiagnosticsSources): Promise<Diagn
   } catch {
     log = [];
   }
+  let crashes: string[];
+  try {
+    crashes = src.crashes().slice(-10);
+  } catch {
+    crashes = [];
+  }
+  let usage: UsageReport;
+  try {
+    usage = src.usage();
+  } catch {
+    // A locked or unreadable history has no numbers to show.
+    const empty = (days: number) => ({
+      days,
+      models: [],
+      sessions: { count: 0, minutes: 0, transcriptionP95Ms: null },
+    });
+    usage = { last7: empty(7), last30: empty(30) };
+  }
   return {
     generatedAt: src.now(),
     app: src.app,
@@ -70,6 +92,8 @@ export async function collectDiagnostics(src: DiagnosticsSources): Promise<Diagn
       system: part(transcription.system),
     },
     capture: { requested: capture.requested, active: capture.active },
+    usage,
+    crashes,
     log,
   };
 }

@@ -53,6 +53,8 @@ import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
 import { createDiagnosticsHandlers } from './ipc/diagnostics-handlers';
 import { collectDiagnostics } from './diagnostics';
+import { createCrashLogger, createCrashReporter, crashLogPath } from './crash-reports';
+import { collectUsage } from '../services/metrics/usage';
 import { createThemeHandlers } from './ipc/theme-handlers';
 import { createThemeService } from './theme-service';
 import { createSearchHandlers } from './ipc/search-handlers';
@@ -73,6 +75,7 @@ import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
 import { onSquirrelEvent } from './squirrel';
+import { deleteUserDataIfChosen, readUninstallPolicy, writeUninstallPolicy } from './uninstall-policy';
 import { HIDDEN_ARG, startLoginItem } from './login-item';
 import { installTestHooks, type TestHooks } from './test-hooks';
 import { buildTrayMenuTemplate, createTray, type TrayHandle } from './tray';
@@ -99,8 +102,12 @@ import { createSettingsRepository } from '../services/storage/settings-repositor
 // A Squirrel install/update/uninstall run: shortcuts are made or removed by the module above, which quits the app.
 // Nothing below may touch the window, the database or shortcuts in that case.
 if (squirrelHandled) {
-  onSquirrelEvent(process.argv, () =>
-    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+  onSquirrelEvent(
+    process.argv,
+    () => app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+    // Squirrel cannot ask, so the choice was stored earlier (Settings > Data). The guard never lets this touch
+    // anything but the data folder directly inside %APPDATA%.
+    () => deleteUserDataIfChosen(app.getPath('userData'), { appData: process.env.APPDATA ?? app.getPath('appData') }),
   );
 }
 
@@ -245,6 +252,16 @@ void app.whenReady().then(() => {
   });
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
+  // Opt-in local crash reports (issue 22). One line per crash in `logs/crashes.log`; nothing is sent anywhere.
+  const crashReporter = createCrashReporter({
+    enabled: () => settings.get().crashReports,
+    logger: createCrashLogger(app.getPath('userData')),
+    version: app.getVersion(),
+    process,
+    app,
+  });
+  crashReporter.install();
+  settings.onChange(() => crashReporter.refresh());
   const modelCache = createModelCacheRepository(database);
   const themeService = createThemeService({
     native: nativeTheme,
@@ -626,10 +643,21 @@ void app.whenReady().then(() => {
             transcription: () => transcription.status(),
             capture: () => capture.getStatus(),
             log: () => readRecentLog(path.join(app.getPath('userData'), 'logs', 'sideglass.log')),
+            usage: () => collectUsage(database!, Date.now()),
+            crashes: () => readRecentLog(crashLogPath(app.getPath('userData')), 10),
             now: Date.now,
           }),
         writeClipboard: (text) => clipboard.writeText(text),
       }),
+      'uninstall:get': () => readUninstallPolicy(app.getPath('userData')),
+      'uninstall:set': ({ policy }) => {
+        try {
+          writeUninstallPolicy(app.getPath('userData'), policy);
+        } catch {
+          throw new AppFailure('storage_failed', 'The choice could not be saved.', true);
+        }
+        return policy;
+      },
       ...createThemeHandlers(themeService),
       ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({
@@ -820,6 +848,40 @@ void app.whenReady().then(() => {
             });
           }
           sessions.sessions.setStatus(made.id, 'completed', Date.now());
+        }
+        const DAY = 24 * 60 * 60 * 1000;
+        if ((spec.usage ?? []).length > 0) {
+          const made = conversations.conversations.create({ title: 'Usage fixture', ...none });
+          for (const u of spec.usage ?? []) {
+            const row = conversations.messages.append(made.id, {
+              role: 'assistant',
+              text: 'ok',
+              status: 'complete',
+              provider: u.provider,
+              model: u.model,
+            });
+            database!
+              .prepare(
+                'UPDATE messages SET first_token_ms = ?, total_ms = ?, input_tokens = ?, output_tokens = ?, created_at = ? WHERE id = ?',
+              )
+              .run(
+                u.firstTokenMs,
+                u.firstTokenMs * 3,
+                u.inputTokens,
+                u.outputTokens,
+                Date.now() - u.daysAgo * DAY,
+                row.id,
+              );
+          }
+        }
+        for (const u of spec.usageSessions ?? []) {
+          const made = sessions.sessions.create({ title: 'Usage session', modeId: null, ...none });
+          const started = Date.now() - u.daysAgo * DAY;
+          database!
+            .prepare(
+              "UPDATE sessions SET status = 'completed', started_at = ?, ended_at = ?, transcription_p95_ms = ?, transcription_p50_ms = ?, transcription_samples = 10 WHERE id = ?",
+            )
+            .run(started, started + u.minutes * 60_000, u.p95Ms, Math.round(u.p95Ms / 2), made.id);
         }
         emit('conversations:changed', undefined);
       },

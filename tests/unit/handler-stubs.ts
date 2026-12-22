@@ -89,6 +89,8 @@ export const otherHandlerStubs: Pick<
   | 'knowledge:preview'
   | 'search:query'
   | 'theme:get'
+  | 'uninstall:get'
+  | 'uninstall:set'
   | 'diagnostics:get'
   | 'diagnostics:copy'
   | 'modes:list'
@@ -188,6 +190,8 @@ export const otherHandlerStubs: Pick<
   'knowledge:preview': () => ({ preview: '', note: null }),
   'search:query': () => [],
   'theme:get': () => 'light',
+  'uninstall:get': () => 'keep',
+  'uninstall:set': ({ policy }) => policy,
   'diagnostics:get': () => {
     throw new Error('not used in this test');
   },

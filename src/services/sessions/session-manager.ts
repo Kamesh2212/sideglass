@@ -22,7 +22,7 @@ export interface ListenSettings {
 export interface SessionManagerDeps {
   repo: Pick<SessionRepository, 'sessions' | 'segments'>;
   audio: Pick<AudioCaptureService, 'start' | 'stop' | 'pause' | 'resume' | 'status' | 'onStatus'>;
-  transcription: Pick<TranscriptionService, 'start' | 'stop'>;
+  transcription: Pick<TranscriptionService, 'start' | 'stop'> & Partial<Pick<TranscriptionService, 'latency'>>;
   settings: () => ListenSettings;
   /** Throws an `AppFailure` (`missing_key`, ...) when there is no usable OpenAI key. */
   checkKey: () => Promise<void>;
@@ -102,7 +102,11 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
     state = next;
   };
 
+  /** Issue 22: read just before transcription stops, written with the end state. */
+  let lastLatency: { p50: number; p95: number; count: number } | null = null;
+
   function reset(): void {
+    lastLatency = null;
     state = 'idle';
     session = null;
     sources = { microphone: false, system: false };
@@ -125,6 +129,11 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
       }
     }
     try {
+      lastLatency = deps.transcription.latency?.() ?? null;
+    } catch {
+      lastLatency = null;
+    }
+    try {
       await deps.transcription.stop();
     } catch {
       // Same.
@@ -139,6 +148,14 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
     } catch (failure) {
       deps.onFailure?.('sessions', failure instanceof AppFailure ? failure.error.code : 'storage_failed');
       session = { ...session, status, endedAt: deps.now() };
+    }
+    if (lastLatency) {
+      try {
+        deps.repo.sessions.setLatency(session.id, lastLatency);
+      } catch {
+        // A metric is never worth failing a stop.
+      }
+      lastLatency = null;
     }
   }
 

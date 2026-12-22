@@ -5,6 +5,7 @@ import type {
   TranscriptionErrorCode,
   TranscriptionStatus,
 } from '../../shared/transcription';
+import { createLatencyWindow, type LatencySummary } from '../metrics/stats';
 import { TranscriptionError, type ProviderSegment, type TranscriptionProvider } from './types';
 
 export interface TranscriptionServiceOptions {
@@ -26,6 +27,8 @@ export interface TranscriptionService {
   /** Closes every stream and drops anything that arrives later. Safe to call twice. */
   stop(): Promise<void>;
   status(): TranscriptionStatus;
+  /** Issue 22: how long finals took to arrive after the speech ended, for the session now running (or the last one). */
+  latency(): LatencySummary | null;
 }
 
 interface PartialInfo {
@@ -50,6 +53,7 @@ export function createTranscriptionService(options: TranscriptionServiceOptions)
   let startedAt = 0;
   let seq = 0;
   let unsubscribeAudio: (() => void) | null = null;
+  const latencies = createLatencyWindow();
   const streams = new Map<AudioSource, Stream>();
   const last: Record<AudioSource, StreamStatus> = { microphone: idle(), system: idle() };
 
@@ -95,6 +99,7 @@ export function createTranscriptionService(options: TranscriptionServiceOptions)
         return;
       }
       seq += 1;
+      if (input.speechEndedAt !== undefined) latencies.add(now - input.speechEndedAt);
       emit({
         id: input.id,
         sessionId,
@@ -195,11 +200,13 @@ export function createTranscriptionService(options: TranscriptionServiceOptions)
       run += 1;
       sessionId = id;
       seq = 0;
+      latencies.reset();
       startedAt = options.now();
       unsubscribeAudio = options.audio.onFrame(onFrame);
       notify();
     },
     stop,
     status: snapshot,
+    latency: () => latencies.summary(),
   };
 }

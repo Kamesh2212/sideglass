@@ -27,6 +27,17 @@ export interface SeedSpec {
   conversations?: { title: string; messages: string[] }[];
   /** Each session ends `completed`; `answers` are typed questions, `notes` becomes the summary. */
   sessions?: { title: string; segments: string[]; answers?: string[]; notes?: string }[];
+  /** Issue 22: finished chat replies with timing and tokens, `daysAgo` days before now. */
+  usage?: {
+    provider: 'openai' | 'anthropic';
+    model: string;
+    daysAgo: number;
+    firstTokenMs: number;
+    inputTokens: number;
+    outputTokens: number;
+  }[];
+  /** Issue 22: a finished session `daysAgo` days ago, `minutes` long, with its stored transcription p95. */
+  usageSessions?: { daysAgo: number; minutes: number; p95Ms: number }[];
   /** This many short messages, spread over conversations of 100. */
   fillerMessages?: number;
 }

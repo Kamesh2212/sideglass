@@ -31,6 +31,7 @@ let settings: ListenSettings;
 let keyError: AppFailure | null;
 let audioStartFails: Partial<Record<AudioSource, AudioCaptureError>>;
 let audioCalls: string[];
+let latency: { count: number; p50: number; p95: number } | null = null;
 let transcriptionCalls: string[];
 let audioListener: ((status: AudioStatus) => void) | null;
 let states: SessionRuntime[];
@@ -103,6 +104,7 @@ beforeEach(() => {
     transcription: {
       start: async (id) => void transcriptionCalls.push(`start:${id}`),
       stop: async () => void transcriptionCalls.push('stop'),
+      latency: () => latency,
     },
     settings: () => settings,
     checkKey: async () => {
@@ -165,6 +167,19 @@ describe('AC1: the state machine', () => {
       'stopping',
       'completed',
     ]);
+  });
+
+  it('stores the transcription latency on the session when it stops, and nothing when there was none (issue 22)', async () => {
+    latency = { count: 12, p50: 300, p95: 900 };
+    const started = await manager.start();
+    await manager.stop();
+    const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(started.session!.id) as Record<string, unknown>;
+    expect(row).toMatchObject({ transcription_p50_ms: 300, transcription_p95_ms: 900, transcription_samples: 12 });
+    latency = null;
+    const second = await manager.start();
+    await manager.stop();
+    const row2 = db.prepare('SELECT * FROM sessions WHERE id = ?').get(second.session!.id) as Record<string, unknown>;
+    expect(row2.transcription_p95_ms).toBeNull();
   });
 
   it('refuses every action that does not fit the state with session_invalid_state', async () => {

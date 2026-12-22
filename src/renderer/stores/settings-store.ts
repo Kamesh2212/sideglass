@@ -28,6 +28,7 @@ interface SettingsState {
   setOpacity(percent: number): Promise<void>;
   setCompactMode(on: boolean): Promise<void>;
   setTheme(theme: Theme): Promise<void>;
+  setCrashReports(on: boolean): Promise<void>;
   /** The Listening section: sources, microphone, retention. */
   updateListening(
     patch: Pick<
@@ -128,6 +129,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async setTheme(theme) {
     const result = await window.sideglass.settings.update({ theme });
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async setCrashReports(on) {
+    const result = await window.sideglass.settings.update({ crashReports: on });
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

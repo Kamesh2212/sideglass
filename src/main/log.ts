@@ -10,7 +10,18 @@ export type LogLevel = 'info' | 'warn' | 'error';
 export type LogExtra = Partial<Record<string, number | boolean | string | null | undefined>>;
 
 /** Fields allowed in `extra`. String values are further limited to a short, safe-looking token. */
-const ALLOWED_FIELDS = new Set(['provider', 'status', 'version', 'build', 'electron', 'ok', 'count', 'active']);
+const ALLOWED_FIELDS = new Set([
+  'provider',
+  'status',
+  'version',
+  'build',
+  'electron',
+  'ok',
+  'count',
+  'active',
+  'name',
+  'code',
+]);
 const SAFE_TOKEN = /^[A-Za-z0-9._:-]{1,40}$/;
 
 export interface Logger {

@@ -163,6 +163,8 @@ export async function startFakeRealtimeServer(options: FakeRealtimeOptions = {})
               ? options.utterances[(items - 1) % options.utterances.length]!
               : null;
             const words = said ? said.split(' ') : [`utterance`, `${items}`];
+            // What a server-VAD transcription session sends when the speaker stops, before the text follows.
+            ws.send(JSON.stringify({ type: 'input_audio_buffer.speech_stopped', item_id: id, audio_end_ms: 1000 }));
             words.forEach((word, i) =>
               ws.send(
                 JSON.stringify({

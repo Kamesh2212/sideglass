@@ -91,6 +91,10 @@ interface Outcome {
 }
 
 interface Active {
+  /** Issue 22: when the reply began, when its first text came (ms since `startedAt`), and what the provider counted. */
+  startedAt: number;
+  firstTokenMs: number | null;
+  usage: { inputTokens: number; outputTokens: number } | null;
   conversationId: string;
   messageId: string;
   provider: ProviderId;
@@ -222,6 +226,7 @@ export function createChatService(options: ChatServiceOptions): ChatService {
 
   function onText(a: Active, delta: string): void {
     if (a.settled || delta === '') return;
+    if (a.firstTokenMs === null) a.firstTokenMs = Math.max(0, now() - a.startedAt);
     a.text += delta;
     let full = false;
     if (a.text.length >= MAX_REPLY_LENGTH) {
@@ -244,6 +249,10 @@ export function createChatService(options: ChatServiceOptions): ChatService {
         status: outcome.status,
         errorCode: outcome.errorCode,
         stopReason: outcome.stopReason,
+        firstTokenMs: a.firstTokenMs,
+        totalMs: Math.max(0, now() - a.startedAt),
+        inputTokens: a.usage?.inputTokens ?? null,
+        outputTokens: a.usage?.outputTokens ?? null,
       });
     } catch (error) {
       if (isGone(error)) return null;
@@ -285,7 +294,10 @@ export function createChatService(options: ChatServiceOptions): ChatService {
       for await (const event of providers[a.provider].stream(a.request, a.controller.signal)) {
         if (a.settled) return;
         if (event.type === 'text') onText(a, event.delta);
-        else stopReason = event.stopReason;
+        else {
+          stopReason = event.stopReason;
+          a.usage = event.usage ?? null;
+        }
       }
       if (a.settled) return;
       // A stream that ends without `done` is a broken one.
@@ -316,6 +328,9 @@ export function createChatService(options: ChatServiceOptions): ChatService {
       provider,
       model,
       request: context,
+      startedAt: now(),
+      firstTokenMs: null,
+      usage: null,
       text: '',
       emitted: 0,
       saved: '',

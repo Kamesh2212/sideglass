@@ -86,6 +86,8 @@ export const settingSchemas = {
   summarizeOnStop: z.boolean(),
   /** The colours of the window (issue 21). */
   theme: ThemeSchema,
+  /** Opt-in local crash reports (issue 22): one line with area, error name, code and version in the log folder. */
+  crashReports: z.boolean(),
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   askScreenShortcut: 'Control+Alt+S',
   summarizeOnStop: false,
   theme: 'system',
+  crashReports: false,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -164,6 +167,7 @@ export const SettingsPatchSchema = z
     screenContext: settingSchemas.screenContext.optional(),
     summarizeOnStop: settingSchemas.summarizeOnStop.optional(),
     theme: settingSchemas.theme.optional(),
+    crashReports: settingSchemas.crashReports.optional(),
     askScreenShortcut: settingSchemas.askScreenShortcut.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
@@ -194,6 +198,7 @@ export const RendererSettingsPatchSchema = z
     screenContext: settingSchemas.screenContext.optional(),
     summarizeOnStop: settingSchemas.summarizeOnStop.optional(),
     theme: settingSchemas.theme.optional(),
+    crashReports: settingSchemas.crashReports.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

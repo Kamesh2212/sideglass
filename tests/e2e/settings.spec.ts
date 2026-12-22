@@ -42,6 +42,7 @@ const DEFAULTS = {
   askScreenShortcut: 'Control+Alt+S',
   summarizeOnStop: false,
   theme: 'system',
+  crashReports: false,
 };
 
 // The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.
