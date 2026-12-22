@@ -29,6 +29,8 @@ export const ERROR_CODES = [
   'screen_context_off',
   'image_invalid',
   'image_not_available',
+  // Meeting notes (issue 19)
+  'summary_invalid_output',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',

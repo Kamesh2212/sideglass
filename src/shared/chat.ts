@@ -81,6 +81,8 @@ export function errorText(code: ErrorCode, provider: ProviderId | null): string 
       return 'That image cannot be used. Use a PNG or JPEG of at most 10 MB.';
     case 'image_not_available':
       return 'The image is no longer available. Attach it again.';
+    case 'summary_invalid_output':
+      return 'The model did not return usable notes, even after a second try. Try again or choose another model.';
     case 'capture_failed':
       return 'The screen could not be captured. Try again.';
     default:
