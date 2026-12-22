@@ -33,15 +33,27 @@ export interface TrayDeps {
 export interface TrayHandle {
   /** Builds the menu again, so the Click-through item shows the current state. */
   refresh(): void;
+  /** The tooltip says "Sideglass - listening" (or "paused") while a session is open, so it shows even with the window hidden. */
+  setListening(state: 'listening' | 'paused' | null): void;
+  getTooltip(): string;
   destroy(): void;
 }
 
 export function createTray(deps: TrayDeps, actions: TrayActions): TrayHandle {
   const tray = new deps.Tray(deps.icon);
-  tray.setToolTip('Sideglass');
+  let tooltip = 'Sideglass';
+  tray.setToolTip(tooltip);
   const refresh = () => tray.setContextMenu(deps.Menu.buildFromTemplate(buildTrayMenuTemplate(actions)));
   refresh();
   tray.on('click', () => actions.show());
   // The caller keeps this handle for the life of the app, so the tray is not garbage collected.
-  return { refresh, destroy: () => tray.destroy() };
+  return {
+    refresh,
+    setListening: (state) => {
+      tooltip = state === null ? 'Sideglass' : `Sideglass - ${state}`;
+      tray.setToolTip(tooltip);
+    },
+    getTooltip: () => tooltip,
+    destroy: () => tray.destroy(),
+  };
 }

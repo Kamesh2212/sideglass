@@ -88,12 +88,12 @@ test('AC1: the title bar drags and its buttons do not', async () => {
     return { bar: region(bar), buttons: [...bar.querySelectorAll('button')].map(region) };
   });
   expect(regions.bar).toBe('drag');
-  expect(regions.buttons).toEqual(['no-drag', 'no-drag', 'no-drag', 'no-drag']);
+  expect(regions.buttons).toEqual(['no-drag', 'no-drag', 'no-drag', 'no-drag', 'no-drag']);
   const names = await page
     .getByTestId('titlebar')
     .getByRole('button')
     .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent));
-  expect(names).toEqual(['Capture: visible', 'Settings', 'Minimise', 'Hide to tray']);
+  expect(names).toEqual(['Capture: visible', 'Listen', 'Settings', 'Minimise', 'Hide to tray']);
 });
 
 test('AC2: bounds survive a restart, without growing', async () => {

@@ -1,13 +1,19 @@
 import { useEffect } from 'react';
 import { SHORTCUT_LABELS, SHORTCUT_NAMES } from '../../shared/shortcut';
+import { ListenNotice } from '../components/ListenNotice';
+import { ListeningBanner } from '../components/ListeningBanner';
 import { TitleBar } from '../components/TitleBar';
 import { useCompactBehaviour } from '../lib/use-compact-behaviour';
 import { useChatStore } from '../stores/chat-store';
 import { useConversationsStore } from '../stores/conversations-store';
+import { useSessionHistoryStore } from '../stores/session-history-store';
+import { useSessionsStore } from '../stores/sessions-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
 import { ConversationsView } from '../views/ConversationsView';
+import { ListeningView } from '../views/ListeningView';
+import { SessionView } from '../views/SessionView';
 import { SettingsView } from '../views/SettingsView';
 
 export function App() {
@@ -23,6 +29,9 @@ export function App() {
   useEffect(() => useSettingsStore.getState().init(), []);
   // Keeps the list of conversations current, and closes the open one when it was deleted.
   useEffect(() => useConversationsStore.getState().init(), []);
+  useEffect(() => useSessionHistoryStore.getState().init(), []);
+  // The listening state, live lines and the banner: always current, in every view.
+  useEffect(() => useSessionsStore.getState().init(), []);
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
 
@@ -42,6 +51,8 @@ export function App() {
   return (
     <div className="flex h-screen flex-col bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
       <TitleBar slim={collapsed} />
+      {!collapsed && <ListeningBanner />}
+      {view !== 'listening' && !collapsed && <ListenNotice />}
       {error && (
         <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {error}
@@ -72,6 +83,10 @@ export function App() {
           <SettingsView />
         ) : view === 'conversations' ? (
           <ConversationsView />
+        ) : view === 'listening' ? (
+          <ListeningView />
+        ) : view === 'session' ? (
+          <SessionView />
         ) : (
           <HomeView />
         )}

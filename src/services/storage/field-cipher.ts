@@ -11,7 +11,7 @@ export interface FieldPlace {
   table: string;
   column: string;
   rowId: string;
-  /** For messages: the conversation the row belongs to. */
+  /** For messages: the conversation the row belongs to. For transcript segments: the session. */
   conversationId?: string;
 }
 

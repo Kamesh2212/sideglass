@@ -7,6 +7,8 @@ export interface TestHooks {
   shortcutActions: Record<string, () => void>;
   /** The tray menu as plain data (labels, checked state, click handlers). */
   trayMenu: () => unknown;
+  /** The tray tooltip now (tests check that it says "listening"). */
+  trayTooltip?: () => string;
 }
 
 export function installTestHooks(

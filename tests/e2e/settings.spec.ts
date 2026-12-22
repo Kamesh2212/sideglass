@@ -20,6 +20,10 @@ const DEFAULTS = {
   startWithWindows: false,
   windowBounds: null,
   chatTarget: null,
+  listenMicrophone: true,
+  listenSystemAudio: true,
+  microphoneDeviceId: null,
+  transcriptRetentionDays: 0,
 };
 
 // The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.

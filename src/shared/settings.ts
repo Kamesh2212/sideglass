@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ProviderIdSchema } from './providers';
+import { RetentionDaysSchema } from './sessions';
 
 const WindowBoundsSchema = z
   .object({
@@ -45,6 +46,13 @@ export const settingSchemas = {
   windowBounds: WindowBoundsSchema,
   /** The provider and model of the last message sent: where the next new chat starts. Written by the main process only. */
   chatTarget: z.strictObject({ provider: ProviderIdSchema, model: z.string().min(1).max(200) }).nullable(),
+  /** Listening sessions (issue 14): which sources a new session uses. At least one must be on to start. */
+  listenMicrophone: z.boolean(),
+  listenSystemAudio: z.boolean(),
+  /** The chosen microphone; null is the system default. */
+  microphoneDeviceId: z.string().min(1).max(512).nullable(),
+  /** Sessions that ended more than this many days ago are deleted at start-up. 0 keeps everything. */
+  transcriptRetentionDays: RetentionDaysSchema,
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -69,6 +77,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   startWithWindows: false,
   windowBounds: null,
   chatTarget: null,
+  listenMicrophone: true,
+  listenSystemAudio: true,
+  microphoneDeviceId: null,
+  transcriptRetentionDays: 0,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -94,6 +106,10 @@ export const SettingsPatchSchema = z
     startWithWindows: settingSchemas.startWithWindows.optional(),
     windowBounds: settingSchemas.windowBounds.optional(),
     chatTarget: settingSchemas.chatTarget.optional(),
+    listenMicrophone: settingSchemas.listenMicrophone.optional(),
+    listenSystemAudio: settingSchemas.listenSystemAudio.optional(),
+    microphoneDeviceId: settingSchemas.microphoneDeviceId.optional(),
+    transcriptRetentionDays: settingSchemas.transcriptRetentionDays.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
@@ -109,6 +125,10 @@ export const RendererSettingsPatchSchema = z
     /** Any number is accepted and clamped to 30..100, so a slider can never put the window out of sight. */
     opacity: z.number().transform(clampOpacity).optional(),
     compactMode: settingSchemas.compactMode.optional(),
+    listenMicrophone: settingSchemas.listenMicrophone.optional(),
+    listenSystemAudio: settingSchemas.listenSystemAudio.optional(),
+    microphoneDeviceId: settingSchemas.microphoneDeviceId.optional(),
+    transcriptRetentionDays: settingSchemas.transcriptRetentionDays.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

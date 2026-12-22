@@ -10,6 +10,7 @@ import { createCredentialStore } from '../services/credentials/credential-store'
 import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
+import { createSessionRepository, type SessionRepository } from '../services/storage/session-repository';
 import type { ChatEvent } from '../shared/chat';
 import type { ProviderId } from '../shared/providers';
 import { createProviderKeys, type ProviderKeys } from './provider-keys';
@@ -33,6 +34,7 @@ export interface Services {
   providerKeys: ProviderKeys;
   history: HistoryKey;
   conversations: ConversationRepository;
+  sessions: SessionRepository;
   models: ModelCatalog;
   chat: ChatService;
 }
@@ -57,8 +59,15 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     newId: randomUUID,
   });
+  const sessions = createSessionRepository({
+    db: database,
+    cipher: () => history.cipher(),
+    now: Date.now,
+    newId: randomUUID,
+  });
   try {
     conversations.failInterrupted(); // needs no key, so it also runs while the history is locked
+    sessions.recoverOpen(); // a session left open by a crash or a power cut is closed at its last segment
   } catch {
     // Not fatal: the rows stay as they are and are fixed at the next start.
   }
@@ -89,5 +98,5 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     onFailure: (provider, code) => options.onProviderFailure?.('chat', provider, code),
   });
-  return { providerKeys, history, conversations, models: catalog, chat };
+  return { providerKeys, history, conversations, sessions, models: catalog, chat };
 }

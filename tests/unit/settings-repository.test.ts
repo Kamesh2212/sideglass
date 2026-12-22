@@ -55,6 +55,10 @@ describe('settings repository (AC3)', () => {
       startWithWindows: false,
       windowBounds: null,
       chatTarget: null,
+      listenMicrophone: true,
+      listenSystemAudio: true,
+      microphoneDeviceId: null,
+      transcriptRetentionDays: 0,
     });
   });
 

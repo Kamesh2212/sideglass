@@ -50,6 +50,21 @@ import {
   CredentialsStatusSchema,
   type CredentialsStatus,
 } from './credentials';
+import {
+  SessionPartialSchema,
+  SessionRuntimeSchema,
+  SessionSchema,
+  SessionSegmentEventSchema,
+  SessionsExportRequestSchema,
+  SessionsIdRequestSchema,
+  SessionsRenameRequestSchema,
+  SessionWithSegmentsSchema,
+  type Session,
+  type SessionPartial,
+  type SessionRuntime,
+  type SessionSegmentEvent,
+  type SessionWithSegments,
+} from './sessions';
 import type { Result } from './errors';
 import { HistoryStateSchema, type HistoryState } from './history';
 import type { ProviderId } from './providers';
@@ -133,11 +148,30 @@ export const contract = {
   'audio:start': { request: AudioStartRequestSchema, response: AudioStatusSchema },
   'audio:stop': { request: AudioStopRequestSchema, response: AudioStatusSchema },
   'audio:status': { request: z.undefined(), response: AudioStatusSchema },
+  // Microphone test (issue 14): a level meter for 5 seconds on the chosen microphone. Levels arrive as `audio:level`;
+  // nothing is stored or sent to any provider. Fails with `busy` while a session listens, or an `audio_*` code.
+  'audio:testLevel': { request: z.strictObject({ active: z.boolean() }), response: z.undefined() },
   // Live transcription (issue 13). Starts listening to the running audio sources; each source opens its own stream when
   // its first frame arrives. Segments and failures arrive as events; a stream that fails stops alone, audio keeps going.
   'transcription:start': { request: TranscriptionStartRequestSchema, response: TranscriptionStatusSchema },
   'transcription:stop': { request: z.undefined(), response: TranscriptionStatusSchema },
   'transcription:status': { request: z.undefined(), response: TranscriptionStatusSchema },
+  // Listening sessions (issue 14). Capture starts only on `sessions:start`. A call that does not fit the state fails
+  // with `session_invalid_state`; start can also fail with `missing_key`, `history_locked`, `no_audio_source` or an
+  // `audio_*` code. Each returns the new state; changes also arrive as `sessions:state`.
+  'sessions:start': { request: z.undefined(), response: SessionRuntimeSchema },
+  'sessions:pause': { request: z.undefined(), response: SessionRuntimeSchema },
+  'sessions:resume': { request: z.undefined(), response: SessionRuntimeSchema },
+  'sessions:stop': { request: z.undefined(), response: SessionRuntimeSchema },
+  'sessions:active': { request: z.undefined(), response: SessionRuntimeSchema },
+  // Newest first, no segments. Fails with `history_locked` while the history cannot be read.
+  'sessions:list': { request: z.undefined(), response: z.array(SessionSchema) },
+  'sessions:get': { request: SessionsIdRequestSchema, response: SessionWithSegmentsSchema },
+  'sessions:rename': { request: SessionsRenameRequestSchema, response: SessionSchema },
+  // Stops it first when it is the active session.
+  'sessions:delete': { request: SessionsIdRequestSchema, response: z.null() },
+  // The save dialog and the file write happen in main; the content never reaches the page.
+  'sessions:export': { request: SessionsExportRequestSchema, response: ExportResultSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -158,9 +192,16 @@ export const events = {
   // After a conversation was created, renamed or deleted, or all data was cleared. The page reloads its list.
   'conversations:changed': z.undefined(),
   'audio:status': AudioStatusSchema,
+  // `level` is 0..1 (RMS of the last 100 ms). `active` is false once the test has ended (after 5 s, or stopped).
+  'audio:level': z.strictObject({ level: z.number().min(0).max(1), active: z.boolean() }),
   // Partials (`isFinal` false, `seq` 0) replace each other by `id`; each final arrives once with a rising `seq`.
   'transcription:segment': TranscriptSegmentSchema,
   'transcription:status': TranscriptionStatusSchema,
+  'sessions:state': SessionRuntimeSchema,
+  // A final line, stored. `liveId` is the id its partials had.
+  'sessions:segment': SessionSegmentEventSchema,
+  // The line being spoken; empty text clears it. Never stored.
+  'sessions:partial': SessionPartialSchema,
 } as const;
 
 export type Events = typeof events;
@@ -258,6 +299,8 @@ export interface SideglassApi {
     stop(source: AudioSource): Promise<Result<AudioStatus>>;
     status(): Promise<Result<AudioStatus>>;
     onStatus(listener: (status: AudioStatus) => void): () => void;
+    testLevel(active: boolean): Promise<Result<undefined>>;
+    onLevel(listener: (event: { level: number; active: boolean }) => void): () => void;
   };
   transcription: {
     start(sessionId: string): Promise<Result<TranscriptionStatus>>;
@@ -265,5 +308,20 @@ export interface SideglassApi {
     status(): Promise<Result<TranscriptionStatus>>;
     onSegment(listener: (segment: TranscriptSegment) => void): () => void;
     onStatus(listener: (status: TranscriptionStatus) => void): () => void;
+  };
+  sessions: {
+    start(): Promise<Result<SessionRuntime>>;
+    pause(): Promise<Result<SessionRuntime>>;
+    resume(): Promise<Result<SessionRuntime>>;
+    stop(): Promise<Result<SessionRuntime>>;
+    active(): Promise<Result<SessionRuntime>>;
+    list(): Promise<Result<Session[]>>;
+    get(id: string): Promise<Result<SessionWithSegments>>;
+    rename(id: string, title: string): Promise<Result<Session>>;
+    delete(id: string): Promise<Result<null>>;
+    export(id: string, format: ExportFormat): Promise<Result<ExportResult>>;
+    onState(listener: (runtime: SessionRuntime) => void): () => void;
+    onSegment(listener: (segment: SessionSegmentEvent) => void): () => void;
+    onPartial(listener: (partial: SessionPartial) => void): () => void;
   };
 }

@@ -2,6 +2,7 @@ import { ApiKeySettings } from '../components/ApiKeySettings';
 import { HistoryNotice } from '../components/HistoryNotice';
 import { DataSettings } from '../components/DataSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
+import { ListeningSettings } from '../components/ListeningSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
 import { SHORTCUT_NAMES } from '../../shared/shortcut';
 import { MAX_OPACITY, MIN_OPACITY } from '../../shared/settings';
@@ -119,6 +120,8 @@ export function SettingsView() {
       <HistoryNotice />
 
       <ApiKeySettings />
+
+      <ListeningSettings />
 
       <CaptureSettings />
 
