@@ -29,9 +29,9 @@ const M3 = m(3, 'CREATE TABLE c (id INTEGER)');
 describe('openDatabase: migrations (AC1)', () => {
   it('creates a fresh file at the newest version with the real tables', () => {
     const db = openDatabase(file);
-    expect(version(db)).toBe(6);
+    expect(version(db)).toBe(7);
     expect(tables(db)).toEqual(
-      expect.arrayContaining(['settings', 'model_cache', 'conversations', 'messages', 'crypto_check']),
+      expect.arrayContaining(['settings', 'model_cache', 'conversations', 'messages', 'crypto_check', 'ai_responses']),
     );
     expect((db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode).toBe('wal');
     expect((db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys).toBe(1);

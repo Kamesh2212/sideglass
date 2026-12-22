@@ -121,6 +121,15 @@ const api: SideglassApi = {
     model: () => invoke('detection:model', undefined),
     onEvent: (listener) => subscribe('detection:event', listener),
   },
+  answers: {
+    start: (request) => invoke('answers:start', request),
+    refine: (request) => invoke('answers:refine', request),
+    stop: (sessionId) => invoke('answers:stop', { sessionId }),
+    list: (sessionId) => invoke('answers:list', { sessionId }),
+    onStarted: (listener) => subscribe('answers:started', (event) => listener(event.response)),
+    onDelta: (listener) => subscribe('answers:delta', listener),
+    onFinished: (listener) => subscribe('answers:finished', (event) => listener(event.response)),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

@@ -5,6 +5,8 @@ import { createAnthropicProvider } from '../services/ai/anthropic-provider';
 import { resolveEndpoints } from '../services/ai/endpoints';
 import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
 import { createOpenAIProvider } from '../services/ai/openai-provider';
+import type { AIProvider } from '../services/ai/types';
+import { createAnswerRepository, type AnswerRepository } from '../services/storage/answer-repository';
 import { createChatService, type ChatService } from '../services/chat/chat-service';
 import { createClassifier, type Classifier } from '../services/detection/classifier';
 import { createCredentialStore } from '../services/credentials/credential-store';
@@ -28,7 +30,7 @@ export interface ServicesOptions {
   settings: SettingsService;
   emit: (name: 'chat:event', payload: ChatEvent) => void;
   /** Provider failures, as codes only. */
-  onProviderFailure?: (area: 'chat' | 'models' | 'detection', provider: ProviderId, code: string) => void;
+  onProviderFailure?: (area: 'chat' | 'models' | 'detection' | 'answers', provider: ProviderId, code: string) => void;
 }
 
 export interface Services {
@@ -38,6 +40,9 @@ export interface Services {
   conversations: ConversationRepository;
   sessions: SessionRepository;
   detection: DetectionRepository;
+  answers: AnswerRepository;
+  /** The stream and complete calls of both providers, on the same keys as the chat. */
+  aiProviders: Record<ProviderId, AIProvider>;
   /** Stage B of question detection, on the same providers and keys as the chat. */
   classifier: Classifier;
   models: ModelCatalog;
@@ -76,7 +81,14 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     newId: randomUUID,
   });
+  const answers = createAnswerRepository({
+    db: database,
+    cipher: () => history.cipher(),
+    now: Date.now,
+    newId: randomUUID,
+  });
   try {
+    answers.failInterrupted(); // a suggested answer left streaming by a crash or a power cut
     conversations.failInterrupted(); // needs no key, so it also runs while the history is locked
     sessions.recoverOpen(); // a session left open by a crash or a power cut is closed at its last segment
   } catch {
@@ -113,5 +125,16 @@ export function createServices(options: ServicesOptions): Services {
     providers: aiProviders,
     onFailure: (code) => options.onProviderFailure?.('detection', 'openai', code),
   });
-  return { providerKeys, history, conversations, sessions, detection, classifier, models: catalog, chat };
+  return {
+    providerKeys,
+    history,
+    conversations,
+    sessions,
+    detection,
+    answers,
+    aiProviders,
+    classifier,
+    models: catalog,
+    chat,
+  };
 }

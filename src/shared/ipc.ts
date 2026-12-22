@@ -27,6 +27,19 @@ import {
   type Message,
 } from './conversations';
 import { DetectedEventSchema, type DetectedEvent } from './detection';
+import {
+  AnswerDeltaEventSchema,
+  AnswerFinishedEventSchema,
+  AnswerResponseSchema,
+  AnswersRefineRequestSchema,
+  AnswersSessionRequestSchema,
+  AnswersStartRequestSchema,
+  AnswerStartedEventSchema,
+  type AnswerDeltaEvent,
+  type AnswerResponse,
+  type AnswersRefineRequest,
+  type AnswersStartRequest,
+} from './answers';
 import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
 import {
   AudioStartRequestSchema,
@@ -184,6 +197,15 @@ export const contract = {
     request: z.undefined(),
     response: z.strictObject({ provider: ProviderIdSchema, model: z.string(), automatic: z.boolean() }),
   },
+  // Live answers (issue 16). The text streams as `answers:delta`; these return once the response is stored, before
+  // the request starts. Fail with `not_found`, `invalid_request`, `history_locked` or `storage_failed`; a failing AI
+  // call is not a failure of the call: the response ends as `failed` with its `errorCode`.
+  'answers:start': { request: AnswersStartRequestSchema, response: AnswerResponseSchema },
+  'answers:refine': { request: AnswersRefineRequestSchema, response: AnswerResponseSchema },
+  // Resolves with the stopped response once it is stored, or null when nothing was running.
+  'answers:stop': { request: AnswersSessionRequestSchema, response: AnswerResponseSchema.nullable() },
+  // In the order they were made. Fails with `history_locked` while the history cannot be read.
+  'answers:list': { request: AnswersSessionRequestSchema, response: z.array(AnswerResponseSchema) },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -216,6 +238,11 @@ export const events = {
   'sessions:partial': SessionPartialSchema,
   // A question or request was detected in the running session and stored.
   'detection:event': DetectedEventSchema,
+  // An answer was stored and its request is starting (by the user, or automatically for a detected question).
+  'answers:started': AnswerStartedEventSchema,
+  'answers:delta': AnswerDeltaEventSchema,
+  // The answer ended: complete, stopped or failed. The stored response, with its full text.
+  'answers:finished': AnswerFinishedEventSchema,
 } as const;
 
 export type Events = typeof events;
@@ -343,5 +370,14 @@ export interface SideglassApi {
     dismiss(id: string): Promise<Result<DetectedEvent>>;
     model(): Promise<Result<ResponseOf<'detection:model'>>>;
     onEvent(listener: (event: DetectedEvent) => void): () => void;
+  };
+  answers: {
+    start(request: AnswersStartRequest): Promise<Result<AnswerResponse>>;
+    refine(request: AnswersRefineRequest): Promise<Result<AnswerResponse>>;
+    stop(sessionId: string): Promise<Result<AnswerResponse | null>>;
+    list(sessionId: string): Promise<Result<AnswerResponse[]>>;
+    onStarted(listener: (response: AnswerResponse) => void): () => void;
+    onDelta(listener: (event: AnswerDeltaEvent) => void): () => void;
+    onFinished(listener: (response: AnswerResponse) => void): () => void;
   };
 }

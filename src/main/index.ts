@@ -26,6 +26,7 @@ import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createAudioHandlers } from './ipc/audio-handlers';
 import { createTranscriptionHandlers } from './ipc/transcription-handlers';
 import { createDetectionHandlers } from './ipc/detection-handlers';
+import { createAnswerHandlers } from './ipc/answers-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
 import { createMicTestHandlers } from './ipc/mic-test-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
@@ -62,6 +63,7 @@ import { createOpenAIRealtimeProvider } from '../services/transcription/openai-r
 import { createTranscriptionService, type TranscriptionService } from '../services/transcription/transcription-service';
 import { createMicTest } from '../services/sessions/mic-test';
 import { purgeExpiredSessions } from '../services/sessions/retention';
+import { createAnswerService, type AnswerService } from '../services/answers/answer-service';
 import { createDetectionService, type DetectionService } from '../services/detection/detection-service';
 import { defaultDetectionModel } from '../services/detection/models';
 import { createSessionManager, type SessionManager } from '../services/sessions/session-manager';
@@ -110,6 +112,7 @@ let captureWindow: ReturnType<typeof createCaptureWindow> | null = null;
 let transcriptionService: TranscriptionService | null = null;
 let sessionManager: SessionManager | null = null;
 let detectionService: DetectionService | null = null;
+let answerService: AnswerService | null = null;
 /** Set once a listening session has been stopped on quit, so the next quit goes through. */
 let quitSettled = false;
 let tray: TrayHandle | null = null;
@@ -172,6 +175,8 @@ void app.whenReady().then(() => {
     conversations,
     sessions,
     detection,
+    answers: answerRepo,
+    aiProviders,
     classifier,
     models: modelCatalog,
     chat,
@@ -271,6 +276,37 @@ void app.whenReady().then(() => {
       automatic: true,
     };
   }
+  // Live answers (issue 16). Codes only in the log: never the question, the transcript or the answer.
+  const answersService = createAnswerService({
+    repo: answerRepo,
+    events: detection,
+    segments: (sessionId) => sessions.segments.list(sessionId),
+    providers: aiProviders,
+    settings: () => {
+      const now = settings.get();
+      return {
+        chatTarget: now.chatTarget,
+        contextSeconds: now.contextSeconds,
+        autoAnswer: now.autoAnswer,
+        detectionEnabled: now.detectionEnabled,
+      };
+    },
+    emit: (event) => {
+      if (event.type === 'started') emit('answers:started', { response: event.response });
+      else if (event.type === 'finished') emit('answers:finished', { response: event.response });
+      else
+        emit('answers:delta', {
+          sessionId: event.sessionId,
+          responseId: event.responseId,
+          offset: event.offset,
+          text: event.text,
+        });
+    },
+    now: Date.now,
+    onFailure: (provider, code) => log.warn('answers', code, provider ? { provider } : undefined),
+    onEventChanged: (event) => emit('detection:event', event),
+  });
+  answerService = answersService;
   detectionService = createDetectionService({
     repo: detection,
     classifier,
@@ -280,7 +316,10 @@ void app.whenReady().then(() => {
     },
     target: () => detectionModel(false),
     now: Date.now,
-    emit: (event) => emit('detection:event', event),
+    emit: (event) => {
+      emit('detection:event', event);
+      answersService.onDetected(event);
+    },
     onFailure: (code) => log.warn('detection', code),
   });
   const sessionsManager = createSessionManager({
@@ -412,6 +451,7 @@ void app.whenReady().then(() => {
           ...history,
           clear: () => {
             chat.abandonAll();
+            answersService.abandonAll();
             return sessionsManager
               .stopIfActive()
               .then(() => history.clear())
@@ -457,6 +497,7 @@ void app.whenReady().then(() => {
         ensureReady: () => void history.cipher(),
         model: () => detectionModel(true),
       }),
+      ...createAnswerHandlers({ service: answersService, ensureReady: () => void history.cipher() }),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
       ...createConversationHandlers({
@@ -484,7 +525,12 @@ void app.whenReady().then(() => {
         await sessionsManager.stopIfActive();
         await transcription.stop();
         await clearAllData({
-          chat,
+          chat: {
+            abandonAll: () => {
+              chat.abandonAll();
+              answersService.abandonAll();
+            },
+          },
           history,
           providerKeys,
           resetSettings: () => {
@@ -571,6 +617,7 @@ app.on('before-quit', (event) => {
   }
   captureWindow?.destroy();
   chatService?.shutdown();
+  answerService?.shutdown();
   void transcriptionService?.stop();
 });
 
@@ -585,6 +632,7 @@ app.on('will-quit', () => {
   }
   database = null;
   chatService = null;
+  answerService = null;
   captureWindow = null;
   transcriptionService = null;
   sessionManager = null;

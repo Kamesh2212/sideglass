@@ -102,7 +102,7 @@ interface Active {
 const INVALID = (text: string) => new AppFailure('invalid_request', text);
 
 /** The text without a trailing half of a surrogate pair, which cannot be sent or stored as it is. */
-function safeEnd(text: string, end: number): number {
+export function safeEnd(text: string, end: number): number {
   if (end <= 0 || end > text.length) return Math.max(0, Math.min(end, text.length));
   const code = text.charCodeAt(end - 1);
   return code >= 0xd800 && code <= 0xdbff ? end - 1 : end;
