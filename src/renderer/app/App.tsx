@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { SHORTCUT_LABELS, SHORTCUT_NAMES } from '../../shared/shortcut';
+import { JumpEffect } from '../components/JumpEffect';
+import { useSearchStore } from '../stores/search-store';
 import { ListenNotice } from '../components/ListenNotice';
 import { ListeningBanner } from '../components/ListeningBanner';
 import { ScreenDialogs } from '../components/ScreenDialogs';
@@ -50,6 +52,19 @@ export function App() {
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
 
+  // Ctrl+K anywhere in the window opens the history and puts the keyboard in its search field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        show('conversations');
+        useSearchStore.getState().requestFocus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [show]);
+
   useEffect(() => {
     const api = window.sideglass.window;
     const stopShown = api.onShown(() => {
@@ -69,6 +84,7 @@ export function App() {
       {!collapsed && <ListeningBanner />}
       {view !== 'listening' && !collapsed && <ListenNotice />}
       <ScreenDialogs />
+      <JumpEffect />
       {error && (
         <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {error}

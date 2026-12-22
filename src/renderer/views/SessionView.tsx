@@ -7,6 +7,7 @@ import { secondaryButton } from '../components/chat/styles';
 import { NO_ANSWERS, useAnswersStore } from '../stores/answers-store';
 import { NO_EVENTS, useDetectionStore } from '../stores/detection-store';
 import { useSessionHistoryStore } from '../stores/session-history-store';
+import { useJumpStore } from '../stores/jump-store';
 import { useViewStore } from '../stores/view-store';
 
 /** A saved session, read-only: its title, when it ran, and its transcript. */
@@ -17,7 +18,12 @@ export function SessionView() {
   const openId = opened?.session.id ?? null;
   const events = useDetectionStore((s) => (openId ? (s.events[openId] ?? NO_EVENTS) : NO_EVENTS));
   const answers = useAnswersStore((s) => (openId ? (s.responses[openId] ?? NO_ANSWERS) : NO_ANSWERS));
+  const jumpToNotes = useJumpStore((s) => s.target?.notes === true);
   useEffect(() => setTab('transcript'), [openId]);
+  // A search result in the notes opens the Notes tab first.
+  useEffect(() => {
+    if (jumpToNotes) setTab('notes');
+  }, [jumpToNotes, openId]);
   useEffect(() => {
     if (openId) {
       void useDetectionStore.getState().load(openId);
@@ -82,6 +88,7 @@ export function SessionView() {
           role="tabpanel"
           id="session-panel-notes"
           aria-labelledby="session-tab-notes"
+          data-item-id={`notes:${session.id}`}
           className="flex min-h-0 flex-1 flex-col"
         >
           <NotesPanel sessionId={session.id} hasTranscript={segments.length > 0} />

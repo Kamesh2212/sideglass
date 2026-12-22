@@ -16,6 +16,22 @@ body,
 .titlebar {
   -webkit-app-region: drag;
 }
+/* A search result was opened: the item it points at is shown, then fades. */
+[data-flash='true'] {
+  animation: sg-flash 1.8s ease-out;
+}
+@keyframes sg-flash {
+  0%,
+  60% {
+    outline: 2px solid #f59e0b;
+    outline-offset: 2px;
+    background-color: rgb(253 230 138 / 0.6);
+  }
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
 .no-drag {
   -webkit-app-region: no-drag;
 }

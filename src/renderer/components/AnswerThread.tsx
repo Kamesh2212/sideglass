@@ -98,6 +98,7 @@ export function AnswerThread({ thread, readOnly = false }: { thread: readonly An
           <section
             key={r.id}
             data-testid="answer-item"
+            data-item-id={r.id}
             data-kind={r.kind}
             data-status={r.status}
             aria-label={ANSWER_KIND_LABELS[r.kind]}

@@ -62,7 +62,7 @@ export function TranscriptLines({
       >
         <ul className="space-y-2 text-sm">
           {lines.map((line) => (
-            <li key={line.id} data-testid="transcript-line" className="flex gap-2">
+            <li key={line.id} data-testid="transcript-line" data-item-id={line.id} className="flex gap-2">
               <span className="w-12 shrink-0 text-xs text-neutral-600 tabular-nums dark:text-neutral-400">
                 {formatOffset(line.startMs)}
               </span>
