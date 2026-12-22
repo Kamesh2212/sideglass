@@ -18,6 +18,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
 12 Audio capture feasibility and service (active)
+23 Transparent overlay, click-through and keyboard control
 13 Streaming transcription adapter
 14 Sessions, transcript storage and listening UI
 15 Question detection
@@ -28,8 +29,10 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 20 Knowledge base
 21 Search, themes and diagnostics
 22 Metrics, hardening and milestone 3 acceptance
+24 Automatic updates
 
 ## For the user
+- Code signing needs a certificate from the user (issue 24).
 - Manual steps M1-M6 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
 - Review the "Model" decisions in DECISIONS.md.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
