@@ -4,6 +4,7 @@ import { DataSettings } from '../components/DataSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ScreenSettings } from '../components/ScreenSettings';
 import { ModesSettings } from '../components/ModesSettings';
+import { KnowledgeSettings } from '../components/KnowledgeSettings';
 import { DetectionSettings } from '../components/DetectionSettings';
 import { ListeningSettings } from '../components/ListeningSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
@@ -127,6 +128,8 @@ export function SettingsView() {
       <ListeningSettings />
 
       <ModesSettings />
+
+      <KnowledgeSettings />
 
       <DetectionSettings />
 

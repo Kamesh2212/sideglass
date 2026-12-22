@@ -8,6 +8,7 @@ import { useCompactBehaviour } from '../lib/use-compact-behaviour';
 import { useChatStore } from '../stores/chat-store';
 import { useNotesStore } from '../stores/notes-store';
 import { useAnswersStore } from '../stores/answers-store';
+import { useKnowledgeStore } from '../stores/knowledge-store';
 import { useModesStore } from '../stores/modes-store';
 import { useDetectionStore } from '../stores/detection-store';
 import { useConversationsStore } from '../stores/conversations-store';
@@ -44,6 +45,7 @@ export function App() {
   useEffect(() => useNotesStore.getState().init(), []);
 
   useEffect(() => useModesStore.getState().init(), []);
+  useEffect(() => useKnowledgeStore.getState().init(), []);
   useEffect(() => useScreenStore.getState().init(), []);
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
