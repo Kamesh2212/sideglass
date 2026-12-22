@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { isValidElement, useState, type ComponentProps, type ReactNode } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -42,6 +42,56 @@ export function MarkdownImage({ alt }: { alt?: string | undefined }) {
   return <span data-testid="md-image">{alt ? `[image: ${alt}]` : '[image]'}</span>;
 }
 
+/** The plain text inside rendered children, for the Copy button of a code block. */
+export function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (isValidElement(node)) return textOf((node.props as { children?: ReactNode }).children);
+  return '';
+}
+
+/** The language of a fenced block (`language-go` on its `<code>`), or null. */
+function languageOf(node: ReactNode): string | null {
+  const first = Array.isArray(node) ? node[0] : node;
+  if (!isValidElement(first)) return null;
+  const className = (first.props as { className?: string }).className ?? '';
+  return /(?:^|\s)language-([^\s]+)/.exec(className)?.[1] ?? null;
+}
+
+/** A fenced code block with a Copy button. The button copies the code only, without the final newline. */
+export function CodeBlock({ children }: { children?: ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const language = languageOf(children);
+  const copy = () => {
+    const text = textOf(children).replace(/\n$/, '');
+    void navigator.clipboard.writeText(text).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      },
+      () => undefined,
+    );
+  };
+  return (
+    <div data-testid="code-block" className="my-2 overflow-hidden rounded bg-neutral-100 dark:bg-neutral-800">
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-2 py-0.5 text-xs text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
+        <span data-testid="code-language">{language ?? 'code'}</span>
+        <button
+          type="button"
+          data-testid="code-copy"
+          aria-label="Copy code"
+          className={`rounded px-1.5 py-0.5 hover:bg-neutral-200 dark:hover:bg-neutral-700 ${focus}`}
+          onClick={copy}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-2 font-mono text-xs">{children}</pre>
+    </div>
+  );
+}
+
 type Props<T extends keyof React.JSX.IntrinsicElements> = ComponentProps<T> & { node?: unknown };
 
 const components: Components = {
@@ -58,11 +108,7 @@ const components: Components = {
       {children}
     </blockquote>
   ),
-  pre: ({ children }: Props<'pre'>) => (
-    <pre className="my-2 overflow-x-auto rounded bg-neutral-100 p-2 font-mono text-xs dark:bg-neutral-800">
-      {children}
-    </pre>
-  ),
+  pre: ({ children }: Props<'pre'>) => <CodeBlock>{children}</CodeBlock>,
   code: ({ children, className }: Props<'code'>) => (
     <code className={`font-mono text-[0.9em] ${className ?? ''}`}>{children}</code>
   ),
