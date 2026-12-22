@@ -69,7 +69,7 @@ test('AC5: shows the listed fields, and Copy holds no marker string', async () =
 });
 
 test('issue 22 AC2: usage view totals the last 7 and 30 days from stored numbers, in tokens and never money', async () => {
-  await app!.evaluate((_e) =>
+  await app!.evaluate(() =>
     (globalThis as unknown as { __sideglassTest: { seed: (s: unknown) => void } }).__sideglassTest.seed({
       usage: [
         {
