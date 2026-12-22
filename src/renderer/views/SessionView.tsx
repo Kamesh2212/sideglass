@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { formatOffset } from '../../shared/sessions';
 import { EventList } from '../components/DetectedEvents';
+import { NotesPanel } from '../components/NotesPanel';
 import { TranscriptLines } from '../components/TranscriptLines';
 import { secondaryButton } from '../components/chat/styles';
 import { NO_ANSWERS, useAnswersStore } from '../stores/answers-store';
@@ -10,11 +11,13 @@ import { useViewStore } from '../stores/view-store';
 
 /** A saved session, read-only: its title, when it ran, and its transcript. */
 export function SessionView() {
+  const [tab, setTab] = useState<'transcript' | 'notes'>('transcript');
   const opened = useSessionHistoryStore((s) => s.opened);
   const show = useViewStore((s) => s.show);
   const openId = opened?.session.id ?? null;
   const events = useDetectionStore((s) => (openId ? (s.events[openId] ?? NO_EVENTS) : NO_EVENTS));
   const answers = useAnswersStore((s) => (openId ? (s.responses[openId] ?? NO_ANSWERS) : NO_ANSWERS));
+  useEffect(() => setTab('transcript'), [openId]);
   useEffect(() => {
     if (openId) {
       void useDetectionStore.getState().load(openId);
@@ -53,13 +56,47 @@ export function SessionView() {
           Back to History
         </button>
       </div>
-      <EventList events={events} answers={answers} />
-      {segments.length === 0 ? (
-        <p data-testid="session-empty" className="p-4 text-sm text-neutral-700 dark:text-neutral-300">
-          Nothing was transcribed in this session.
-        </p>
+      <div
+        role="tablist"
+        aria-label="Session"
+        className="flex gap-1 border-b border-neutral-200 px-3 pt-1 dark:border-neutral-700"
+      >
+        {(['transcript', 'notes'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`session-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`session-panel-${id}`}
+            data-testid={`session-tab-${id}`}
+            className={`rounded-t px-3 py-1 text-sm ${tab === id ? 'border-b-2 border-blue-800 font-medium dark:border-blue-400' : 'text-neutral-700 dark:text-neutral-300'}`}
+            onClick={() => setTab(id)}
+          >
+            {id === 'transcript' ? 'Transcript' : 'Notes'}
+          </button>
+        ))}
+      </div>
+      {tab === 'notes' ? (
+        <div
+          role="tabpanel"
+          id="session-panel-notes"
+          aria-labelledby="session-tab-notes"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <NotesPanel sessionId={session.id} hasTranscript={segments.length > 0} />
+        </div>
       ) : (
-        <TranscriptLines label="Saved transcript" testId="saved-transcript" lines={segments} />
+        <>
+          <EventList events={events} answers={answers} />
+          {segments.length === 0 ? (
+            <p data-testid="session-empty" className="p-4 text-sm text-neutral-700 dark:text-neutral-300">
+              Nothing was transcribed in this session.
+            </p>
+          ) : (
+            <TranscriptLines label="Saved transcript" testId="saved-transcript" lines={segments} />
+          )}
+        </>
       )}
     </div>
   );
