@@ -17,7 +17,7 @@ From the rough plan (`docs/architecture-plan.md`) unless noted.
 - 2026-12-20 - Context isolation, sandboxed renderer, validated IPC; API keys never reach the renderer, the
   database or logs - security
 - 2026-12-20 - One `AIProvider` interface per provider, streaming - the chat engine stays provider-neutral
-- 2026-12-20 - Commit locally only for now; no remote, push or GitHub issues - user instruction in chat
+- 2026-12-22 - Public GitHub repo Kamesh2212/sideglass, `main` pushed on the user's request; push only when the user asks - user instruction in chat
 - 2026-12-20 - The architect creates issues, gives each to a new developer chat and runs them while the user is away,
   as in focustrack and RecallRealm - user instruction in chat
 
