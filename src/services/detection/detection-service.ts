@@ -26,7 +26,7 @@ export interface DetectionServiceDeps {
   classifier: Pick<Classifier, 'classify'>;
   settings: () => DetectionSettings;
   /** The provider and model of stage B right now. */
-  target: () => DetectionTarget;
+  target: () => DetectionTarget | Promise<DetectionTarget>;
   now: () => number;
   /** A stored event that passed the filters. */
   emit: (event: DetectedEvent) => void;
@@ -89,7 +89,7 @@ export function createDetectionService(deps: DetectionServiceDeps): DetectionSer
       const settings = deps.settings();
       if (!settings.enabled) return;
       if (deps.repo.overlaps(sessionId, job.seq, job.seq)) return;
-      const target = deps.target();
+      const target = await deps.target();
       const result = await deps.classifier.classify(
         {
           provider: target.provider,

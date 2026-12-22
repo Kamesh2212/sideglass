@@ -34,6 +34,8 @@ export interface SessionManagerDeps {
   emitPartial: (partial: SessionPartial) => void;
   /** A code only; never transcript text. */
   onFailure?: (area: string, code: string) => void;
+  /** A final segment was stored. Must not throw or wait: nothing here may affect listening. */
+  onFinal?: (segment: { sessionId: string; seq: number; text: string }) => void;
 }
 
 export interface SessionManager {
@@ -308,6 +310,13 @@ export function createSessionManager(deps: SessionManagerDeps): SessionManager {
           endMs: segment.endMs ?? 0,
         });
         deps.emitSegment({ ...stored, liveId: segment.id });
+        if (stored.text) {
+          try {
+            deps.onFinal?.({ sessionId: stored.sessionId, seq: stored.seq, text: stored.text });
+          } catch {
+            // Detection is a bonus; it never breaks the transcript.
+          }
+        }
       } catch (failure) {
         // The text is dropped, never logged; only the code.
         deps.onFailure?.('segment', failure instanceof AppFailure ? failure.error.code : 'storage_failed');

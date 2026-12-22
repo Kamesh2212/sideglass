@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_MIN_CONFIDENCE, DEFAULT_SURFACED_TYPES, EventTypeSchema } from './detection';
 import { ProviderIdSchema } from './providers';
 import { RetentionDaysSchema } from './sessions';
 
@@ -53,6 +54,14 @@ export const settingSchemas = {
   microphoneDeviceId: z.string().min(1).max(512).nullable(),
   /** Sessions that ended more than this many days ago are deleted at start-up. 0 keeps everything. */
   transcriptRetentionDays: RetentionDaysSchema,
+  /** Question detection (issue 15). Off by default: nothing is sent to a model until the user turns it on. */
+  detectionEnabled: z.boolean(),
+  /** The event types that produce a card. */
+  detectionTypes: z.array(EventTypeSchema).max(20),
+  /** Results under this confidence are dropped. */
+  detectionMinConfidence: z.number().min(0).max(1),
+  /** The model for stage B. Null means automatic: the small model of the provider the chat uses. */
+  detectionModel: z.strictObject({ provider: ProviderIdSchema, model: z.string().min(1).max(200) }).nullable(),
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -81,6 +90,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   listenSystemAudio: true,
   microphoneDeviceId: null,
   transcriptRetentionDays: 0,
+  detectionEnabled: false,
+  detectionTypes: [...DEFAULT_SURFACED_TYPES],
+  detectionMinConfidence: DEFAULT_MIN_CONFIDENCE,
+  detectionModel: null,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -110,6 +123,10 @@ export const SettingsPatchSchema = z
     listenSystemAudio: settingSchemas.listenSystemAudio.optional(),
     microphoneDeviceId: settingSchemas.microphoneDeviceId.optional(),
     transcriptRetentionDays: settingSchemas.transcriptRetentionDays.optional(),
+    detectionEnabled: settingSchemas.detectionEnabled.optional(),
+    detectionTypes: settingSchemas.detectionTypes.optional(),
+    detectionMinConfidence: settingSchemas.detectionMinConfidence.optional(),
+    detectionModel: settingSchemas.detectionModel.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
@@ -129,6 +146,10 @@ export const RendererSettingsPatchSchema = z
     listenSystemAudio: settingSchemas.listenSystemAudio.optional(),
     microphoneDeviceId: settingSchemas.microphoneDeviceId.optional(),
     transcriptRetentionDays: settingSchemas.transcriptRetentionDays.optional(),
+    detectionEnabled: settingSchemas.detectionEnabled.optional(),
+    detectionTypes: settingSchemas.detectionTypes.optional(),
+    detectionMinConfidence: settingSchemas.detectionMinConfidence.optional(),
+    detectionModel: settingSchemas.detectionModel.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

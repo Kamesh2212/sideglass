@@ -110,17 +110,19 @@ describe('classifier', () => {
 describe('default detection model', () => {
   it('uses the smallest listed model of the chat provider, else the chat model', () => {
     expect(
-      defaultDetectionModel({ provider: 'anthropic', model: 'claude-opus-5-5' }, () => ['claude-haiku-5-5']),
+      defaultDetectionModel({ provider: 'anthropic', model: 'claude-opus-5-5' }, (_p, m) => m === 'claude-haiku-5-5'),
     ).toEqual({
       provider: 'anthropic',
       model: 'claude-haiku-5-5',
     });
-    expect(defaultDetectionModel({ provider: 'anthropic', model: 'claude-opus-5-5' }, () => [])).toEqual({
+    expect(defaultDetectionModel({ provider: 'anthropic', model: 'claude-opus-5-5' }, () => false)).toEqual({
       provider: 'anthropic',
       model: 'claude-opus-5-5',
     });
     expect(
-      defaultDetectionModel({ provider: 'openai', model: 'gpt-x' }, () => ['gpt-5.4-mini', 'gpt-5.4-nano']),
+      defaultDetectionModel({ provider: 'openai', model: 'gpt-x' }, (_p, m) =>
+        ['gpt-5.4-mini', 'gpt-5.4-nano'].includes(m),
+      ),
     ).toEqual({
       provider: 'openai',
       model: 'gpt-5.4-nano',
@@ -128,6 +130,6 @@ describe('default detection model', () => {
   });
 
   it('falls back to OpenAI and its default model with no chat yet', () => {
-    expect(defaultDetectionModel(null, () => [])).toEqual({ provider: 'openai', model: 'gpt-6.2-sol' });
+    expect(defaultDetectionModel(null, () => false)).toEqual({ provider: 'openai', model: 'gpt-6.2-sol' });
   });
 });

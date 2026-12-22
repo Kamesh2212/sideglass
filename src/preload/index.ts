@@ -115,6 +115,12 @@ const api: SideglassApi = {
     onSegment: (listener) => subscribe('sessions:segment', listener),
     onPartial: (listener) => subscribe('sessions:partial', listener),
   },
+  detection: {
+    list: (sessionId) => invoke('detection:list', { sessionId }),
+    dismiss: (id) => invoke('detection:dismiss', { id }),
+    model: () => invoke('detection:model', undefined),
+    onEvent: (listener) => subscribe('detection:event', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

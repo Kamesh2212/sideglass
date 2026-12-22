@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
 import { formatOffset } from '../../shared/sessions';
+import { EventList } from '../components/DetectedEvents';
 import { TranscriptLines } from '../components/TranscriptLines';
 import { secondaryButton } from '../components/chat/styles';
+import { useDetectionStore } from '../stores/detection-store';
 import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useViewStore } from '../stores/view-store';
 
@@ -8,6 +11,11 @@ import { useViewStore } from '../stores/view-store';
 export function SessionView() {
   const opened = useSessionHistoryStore((s) => s.opened);
   const show = useViewStore((s) => s.show);
+  const openId = opened?.session.id ?? null;
+  const events = useDetectionStore((s) => (openId ? (s.events[openId] ?? []) : []));
+  useEffect(() => {
+    if (openId) void useDetectionStore.getState().load(openId);
+  }, [openId]);
   const back = () => {
     useSessionHistoryStore.getState().close();
     show('conversations');
@@ -40,6 +48,7 @@ export function SessionView() {
           Back to History
         </button>
       </div>
+      <EventList events={events} />
       {segments.length === 0 ? (
         <p data-testid="session-empty" className="p-4 text-sm text-neutral-700 dark:text-neutral-300">
           Nothing was transcribed in this session.

@@ -20,14 +20,13 @@ export interface DetectionTarget {
 /**
  * The model detection uses when the user has not chosen one: the chat target's provider (OpenAI when there is none)
  * with its smallest listed model, else the chat model, else the provider's default chat model.
- * `listed` is the saved model list for a provider (it never makes a request).
+ * `isListed` says whether the saved model list of a provider has the model (it never makes a request).
  */
 export function defaultDetectionModel(
   chatTarget: DetectionTarget | null,
-  listed: (provider: ProviderId) => readonly string[],
+  isListed: (provider: ProviderId, model: string) => boolean,
 ): DetectionTarget {
   const provider = chatTarget?.provider ?? 'openai';
-  const ids = new Set(listed(provider));
-  const small = SMALL_MODELS[provider].find((id) => ids.has(id));
+  const small = SMALL_MODELS[provider].find((id) => isListed(provider, id));
   return { provider, model: small ?? chatTarget?.model ?? DEFAULT_MODELS[provider] };
 }
