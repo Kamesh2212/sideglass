@@ -3,9 +3,9 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions, 15 detection, 16 live answers, 17 modes, 18 screen context, 19 notes, 20 knowledge.
-  Last rerun: 1304 unit (2 skipped), 149/153 e2e (4 need an unlocked desktop: capture AC3/4, overlay AC6, modes AC4 copy, notes AC6 copy; PC was locked). Active: 21 (see Active).
-- Next: review 21 when it reports. While the PC is locked, those 4 e2e fail; judge only new failures, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
+- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions, 15 detection, 16 live answers, 17 modes, 18 screen context, 19 notes, 20 knowledge, 21 search/themes/diagnostics.
+  Last rerun: 1330 unit (2 skipped), 155/160 e2e (4 locked-desktop + 1 flake). Active: 22 (see Active).
+- Next: review 22 when it reports. While the PC is locked, those 4 e2e fail; judge only new failures, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
 - User asleep; said "keep working on issues one by one". Merge locally after review; never push unless asked.
 - Review routine: read report, check the risky file, `npx prettier --write .` in the worktree (CRLF noise), then
   `npm run check` and full `npm run test:e2e` there; merge --no-ff; board; remove worktree (folder delete often fails:
@@ -17,7 +17,7 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-- 21: background Agent subagent (worktree, Sonnet). Brief `.claude/briefs/21.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
@@ -71,6 +71,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 18 / 1 / approved: architect rerun 1148 unit, 138 e2e. Real `desktopCapturer` + window hide/restore never exercised (test hook only); `askScreen` failure only logged. Images in memory 5 min, max 4.
 - 19 / 1 / approved: architect rerun 1189 unit, 146 e2e. Notes templates in `notes-templates.ts`; summarize-on-stop only from the Stop button; no Summarize button in ListeningView (offer to user). Owner/due 'unknown'/'n/a' normalised to null.
 - 20 / 1 / approved: architect rerun 1304 unit, 149/153 e2e; the 4 failures are screen-capture and clipboard tests, Windows session confirmed locked (LogonUI). Libraries: unpdf 3.1.0 (MIT), mammoth 1.13.1 (BSD-2), jszip under MIT. Rerun full e2e unlocked in the morning.
+- 21 / 1 / approved: architect rerun 1330 unit, 155/160 e2e. Failures: 4 locked-desktop + audio.spec 'sandboxed' flake (passes 4/4 alone; 21 did not touch capture). Flakes seen in full runs: audio sandbox, overlay AC3/AC5, lifecycle AC4 -> fixed in 22.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
