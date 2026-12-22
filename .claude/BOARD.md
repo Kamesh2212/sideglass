@@ -17,13 +17,14 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-- 22: background Agent subagent (worktree, Sonnet). Brief `.claude/briefs/22.md` (includes flaky-test fixes).
+- 24: background Agent subagent (worktree, Sonnet). Brief `.claude/briefs/24.md` (includes overlay AC5/AC7 flakes).
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-24 Automatic updates
+(empty after 24)
 
 ## For the user
+- Manual steps M-A to M-E in `docs/acceptance-m3.md` (M-E: real install/uninstall with the keep/delete data choice; not run overnight because a delete run removes real data).
 - Rerun `npm run test:e2e` on an unlocked desktop: 4 screen/clipboard tests could not run overnight (PC locked).
 - Try one real screen capture and one window capture (Settings > screen context on, Ctrl+Alt+S) (issue 18).
 - Try one real OpenAI key with a session (issue 13/14): confirms `gpt-transcribe` + server VAD.
@@ -72,6 +73,8 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 20 / 1 / approved: architect rerun 1304 unit, 149/153 e2e; the 4 failures are screen-capture and clipboard tests, Windows session confirmed locked (LogonUI). Libraries: unpdf 3.1.0 (MIT), mammoth 1.13.1 (BSD-2), jszip under MIT. Rerun full e2e unlocked in the morning.
 - 21 / 1 / approved: architect rerun 1330 unit, 155/160 e2e. Failures: 4 locked-desktop + audio.spec 'sandboxed' flake (passes 4/4 alone; 21 did not touch capture). Flakes seen in full runs: audio sandbox, overlay AC3/AC5, lifecycle AC4 -> fixed in 22.
 
+- 22 / 1 / approved: architect rerun 1378 unit, 160/165 e2e. Failures: 4 locked-desktop + overlay AC7 (once). Overlay AC5 still fails 1 in 4 alone (restart opens at full height) -> folded into brief 24 item 8. Uninstall guard reviewed: only a folder directly in %APPDATA%, realpath checked, policy file default keep. Crash lines: name, code, version only. Soak 60 min PASS (main +11.5 MB, 0 dropped frames).
+
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
 - 2026-12-20 Issue 01 merged.
@@ -83,6 +86,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 2026-12-20 Issue 07 merged.
 - 2026-12-21 Issue 08 merged.
 - 2026-12-21 Issue 08b merged. **Milestone 2, chat, is complete.**
+- 2026-12-22 Issues 09-11 (V1) and 12-23 (milestone 3, apart from 24) merged; last is 22 (`37ab422`). `main` pushed after 11 only.
 
 ## Notes
 - The app starts a developer chat only right after a message from the user. On turns started by a report, use a
