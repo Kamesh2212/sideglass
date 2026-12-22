@@ -12,7 +12,8 @@ import type { Mode } from '../../shared/modes';
 import { AppFailure, type ErrorCode } from '../../shared/errors';
 import type { ProviderId } from '../../shared/providers';
 import type { SessionSegment } from '../../shared/sessions';
-import type { AIProvider } from '../ai/types';
+import type { AIImage, AIMessage, AIProvider } from '../ai/types';
+import { IMAGE_MARKER } from '../../shared/screen';
 import { EMIT_INTERVAL_MS, MAX_REPLY_LENGTH, safeEnd, SAVE_INTERVAL_MS, type Timers } from '../chat/chat-service';
 import { createContextManager, type ThreadTurn } from '../context/context-manager';
 import { renderPrompt, type AnswerPromptId } from '../prompts/templates';
@@ -44,6 +45,8 @@ export interface AnswerServiceDeps {
   settings: () => AnswerSettings;
   /** The selected mode of now (issue 17); the default mode when the selection is gone. Without it no mode applies. */
   mode?: () => Mode | null;
+  /** Issue 18: an image id to the image for one request, forgotten in the same step. Throws `image_not_available`. */
+  takeImage?: (imageId: string, provider: ProviderId) => AIImage;
   /** A failing or missing window must never stop an answer: errors from this are swallowed. */
   emit: (event: AnswerServiceEvent) => void;
   now: () => number;
@@ -81,7 +84,7 @@ interface Active {
   eventId: string | null;
   provider: ProviderId;
   model: string;
-  request: { model: string; system: string; messages: { role: 'user'; text: string }[]; maxOutputTokens: number };
+  request: { model: string; system: string; messages: AIMessage[]; maxOutputTokens: number };
   text: string;
   emitted: number;
   saved: string;
@@ -124,6 +127,8 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
     a.startTimer = null;
     if (active.get(a.sessionId) === a) active.delete(a.sessionId);
     a.controller.abort();
+    // The image is not kept a moment longer than the request needs it.
+    for (const m of a.request.messages) delete m.image;
   }
 
   function flush(a: Active): void {
@@ -296,11 +301,18 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
     thread: ThreadTurn[];
     previousAnswer?: string;
     followUp?: string;
+    imageId?: string;
   }
 
   function launch(plan: Plan): AnswerResponse {
     const settings = deps.settings();
     const target = targetOf(settings);
+    // Taking the image uses it up, so it comes after everything that can refuse the request.
+    let image: AIImage | undefined;
+    if (plan.imageId !== undefined) {
+      if (!deps.takeImage) throw new AppFailure('screen_context_off', 'Screen context is turned off.');
+      image = deps.takeImage(plan.imageId, target.provider);
+    }
     const mode = deps.mode?.() ?? null;
     const context = contextManager.build({
       sessionId: plan.sessionId,
@@ -315,6 +327,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       context,
       ...(plan.previousAnswer === undefined ? {} : { previousAnswer: plan.previousAnswer }),
       ...(plan.followUp === undefined ? {} : { followUp: plan.followUp }),
+      ...(image ? { hasImage: true } : {}),
     });
     // A new answer stops the one that is still running in the session.
     const running = active.get(plan.sessionId);
@@ -324,7 +337,8 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       eventId: plan.eventId,
       parentId: plan.parentId,
       kind: plan.kind,
-      question: plan.question,
+      // The marker stands for the image; the image itself is never stored.
+      question: image ? `${plan.question}\n${IMAGE_MARKER}` : plan.question,
       provider: target.provider,
       model: target.model,
       promptVersion: rendered.ref,
@@ -339,7 +353,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       request: {
         model: target.model,
         system: rendered.system,
-        messages: rendered.messages,
+        messages: rendered.messages.map((m): AIMessage => (image ? { ...m, image } : { ...m })),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
       text: '',
@@ -391,6 +405,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
         question,
         eventSeqEnd,
         thread: [],
+        ...(request.imageId === undefined ? {} : { imageId: request.imageId }),
       });
     },
 
@@ -425,6 +440,10 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       }
       const thread = threadFor(all, from, request.kind);
       if (request.kind === 'regenerate') {
+        // The image was used up by the first answer and is never stored.
+        if (from.question.endsWith(IMAGE_MARKER)) {
+          throw new AppFailure('image_not_available', 'The image is no longer available. Ask again with the image.');
+        }
         return launch({ ...base, kind: 'regenerate', promptId: 'answer', question: from.question, thread });
       }
       if (text.trim() === '') throw INVALID('There is no answer to rewrite.');

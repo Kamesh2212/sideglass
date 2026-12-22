@@ -2,11 +2,24 @@ import type { ModelInfo, TokenUsage } from '../../shared/ai';
 import type { ProviderId } from '../../shared/providers';
 import type { AICompletion } from './complete';
 
+/** An image next to the text of a user message (issue 18): JPEG, base64, already within the provider's limit. */
+export interface AIImage {
+  mediaType: 'image/jpeg';
+  base64: string;
+}
+
+export interface AIMessage {
+  role: 'user' | 'assistant';
+  text: string;
+  /** Only on a user message. The adapter sends it as an image part before the text. */
+  image?: AIImage;
+}
+
 export interface AIRequest {
   model: string;
   system?: string;
   /** Oldest first. Anthropic requires the last one to be from the user. */
-  messages: { role: 'user' | 'assistant'; text: string }[];
+  messages: AIMessage[];
   maxOutputTokens?: number;
 }
 

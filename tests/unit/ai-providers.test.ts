@@ -375,3 +375,46 @@ describe('anthropic keep-alive pings', () => {
     }
   });
 });
+
+// ---- issue 18: an image next to the text ---------------------------------------------------------------------------
+
+describe.each(dialects)('$id provider: image input', (d: Dialect) => {
+  let server: AiServer;
+  beforeEach(async () => {
+    server = await startAiServer();
+  });
+  afterEach(async () => {
+    await server.close();
+  });
+
+  it('sends the image as a base64 part before the text, only on the message that has it', async () => {
+    server.script(d.route, sendEvents(scriptedEvents(d, ['ok'])));
+    const image = { mediaType: 'image/jpeg' as const, base64: 'QUJDRA==' };
+    const request = {
+      ...REQUEST,
+      messages: [
+        { role: 'user' as const, text: 'Earlier' },
+        { role: 'assistant' as const, text: 'Fine.' },
+        { role: 'user' as const, text: 'What is on my screen?', image },
+      ],
+    };
+    const { error } = await collect(d.create(server, {}).stream(request, noSignal()));
+    expect(error).toBeNull();
+    const body = d.readBody(server.requests(d.route)[0]!.json);
+    const messages = body.messages as { role: string; content: unknown }[];
+    expect(messages[0]).toEqual({ role: 'user', content: 'Earlier' });
+    expect(messages[1]).toEqual({ role: 'assistant', content: 'Fine.' });
+    const parts = messages[2]!.content as Record<string, unknown>[];
+    if (d.id === 'openai') {
+      expect(parts).toEqual([
+        { type: 'input_image', image_url: 'data:image/jpeg;base64,QUJDRA==', detail: 'high' },
+        { type: 'input_text', text: 'What is on my screen?' },
+      ]);
+    } else {
+      expect(parts).toEqual([
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJDRA==' } },
+        { type: 'text', text: 'What is on my screen?' },
+      ]);
+    }
+  });
+});

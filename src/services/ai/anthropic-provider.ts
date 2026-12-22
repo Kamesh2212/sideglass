@@ -7,6 +7,7 @@ import { createGuardedFetch } from './guarded-fetch';
 import {
   CONNECT_TIMEOUT_MS,
   IDLE_TIMEOUT_MS,
+  type AIMessage,
   type AIProvider,
   type AIRequest,
   type AIStopReason,
@@ -31,6 +32,18 @@ export function stopReasonOf(reason: string | null | undefined): AIStopReason {
     default:
       return 'other';
   }
+}
+
+/** A message as the Messages API wants it. With an image, the content is blocks: the image first, then the text. */
+export function messageOf(m: AIMessage): Anthropic.Messages.MessageParam {
+  if (!m.image) return { role: m.role, content: m.text };
+  return {
+    role: 'user',
+    content: [
+      { type: 'image', source: { type: 'base64', media_type: m.image.mediaType, data: m.image.base64 } },
+      { type: 'text', text: m.text },
+    ],
+  };
 }
 
 export function createAnthropicProvider(options: ProviderOptions): AIProvider {
@@ -72,7 +85,7 @@ export function createAnthropicProvider(options: ProviderOptions): AIProvider {
             model: req.model,
             max_tokens: Math.min(req.maxOutputTokens ?? MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS),
             ...(req.system ? { system: req.system } : {}),
-            messages: req.messages.map((m) => ({ role: m.role, content: m.text })),
+            messages: req.messages.map(messageOf),
             stream: true,
           },
           { signal: controller.signal },

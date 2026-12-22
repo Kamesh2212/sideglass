@@ -218,6 +218,7 @@ void app.whenReady().then(() => {
     safeStorage,
     settings,
     emit,
+    takeImage: (imageId, provider) => screenService.take(imageId, provider),
     onProviderFailure: (area, provider, code) => log.warn(area, code, { provider }),
   });
   chatService = chat;
@@ -323,6 +324,7 @@ void app.whenReady().then(() => {
     events: detection,
     segments: (sessionId) => sessions.segments.list(sessionId),
     providers: aiProviders,
+    takeImage: (imageId, provider) => screenService.take(imageId, provider),
     mode: () => modeRepo.resolve(settings.get().selectedModeId),
     settings: () => {
       const now = settings.get();

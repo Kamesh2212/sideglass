@@ -5,7 +5,7 @@ import { createAnthropicProvider } from '../services/ai/anthropic-provider';
 import { resolveEndpoints } from '../services/ai/endpoints';
 import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
 import { createOpenAIProvider } from '../services/ai/openai-provider';
-import type { AIProvider } from '../services/ai/types';
+import type { AIImage, AIProvider } from '../services/ai/types';
 import { createAnswerRepository, type AnswerRepository } from '../services/storage/answer-repository';
 import { createChatService, type ChatService } from '../services/chat/chat-service';
 import { createClassifier, type Classifier } from '../services/detection/classifier';
@@ -30,6 +30,8 @@ export interface ServicesOptions {
   safeStorage: Parameters<typeof createSafeStorageCipher>[0];
   settings: SettingsService;
   emit: (name: 'chat:event', payload: ChatEvent) => void;
+  /** Issue 18: the image of an id, for one request. */
+  takeImage?: (imageId: string, provider: ProviderId) => AIImage;
   /** Provider failures, as codes only. */
   onProviderFailure?: (area: 'chat' | 'models' | 'detection' | 'answers', provider: ProviderId, code: string) => void;
 }
@@ -121,6 +123,7 @@ export function createServices(options: ServicesOptions): Services {
     limitsOf: (provider, model) => catalog.find(provider, model),
     settings,
     mode: () => modes.resolve(settings.get().selectedModeId),
+    ...(options.takeImage ? { takeImage: options.takeImage } : {}),
     emit: options.emit,
     now: Date.now,
     onFailure: (provider, code) => options.onProviderFailure?.('chat', provider, code),

@@ -97,13 +97,15 @@ describe('prompt templates', () => {
     expect(PROMPT_IDS).toEqual(['answer', 'shorter', 'longer', 'followup', 'chat']);
     expect(ANSWER_PROMPT_IDS).toEqual(['answer', 'shorter', 'longer', 'followup']);
     expect(promptRef('answer')).toBe(`answer@${PROMPT_VERSIONS.answer}`);
-    expect(promptRef('chat')).toBe('chat@2');
-    for (const id of ANSWER_PROMPT_IDS) expect(renderPrompt(input(id)).ref).toBe(`${id}@2`);
+    expect(promptRef('chat')).toBe('chat@3');
+    for (const id of ANSWER_PROMPT_IDS) expect(renderPrompt(input(id)).ref).toBe(`${id}@${PROMPT_VERSIONS[id]}`);
   });
 
   for (const id of ANSWER_PROMPT_IDS) {
-    it(`${id}@2 (general mode) matches its snapshot`, async () => {
-      await expect(full(renderPrompt(input(id)))).toMatchFileSnapshot(`./__snapshots__/prompts/${id}-v2.txt`);
+    it(`${id}@${PROMPT_VERSIONS[id]} (general mode) matches its snapshot`, async () => {
+      await expect(full(renderPrompt(input(id)))).toMatchFileSnapshot(
+        `./__snapshots__/prompts/${id}-v${PROMPT_VERSIONS[id]}.txt`,
+      );
     });
 
     // AC2: every layout and hint-only, for every template, keeps the rules and the quoted transcript.
@@ -145,7 +147,7 @@ describe('prompt templates', () => {
   for (const [key, id, file] of layouts) {
     it(`${id} in mode ${key} matches its snapshot (${file})`, async () => {
       await expect(full(renderPrompt(input(id, MODES[key]!)))).toMatchFileSnapshot(
-        `./__snapshots__/prompts/${id}-v2-${file}.txt`,
+        `./__snapshots__/prompts/${id}-v${PROMPT_VERSIONS[id]}-${file}.txt`,
       );
     });
   }
@@ -219,12 +221,12 @@ describe('prompt templates', () => {
     expect(text('detailed')).toContain('200 to 300 words');
   });
 
-  describe('chat@2', () => {
+  describe('chat@3', () => {
     it('is the base text with the mode block, and the base text alone without a mode', async () => {
       expect(renderChatSystem(null)).toBe(CHAT_SYSTEM_TEXT);
-      await expect(renderChatSystem(MODES.general!)).toMatchFileSnapshot('./__snapshots__/prompts/chat-v2.txt');
+      await expect(renderChatSystem(MODES.general!)).toMatchFileSnapshot('./__snapshots__/prompts/chat-v3.txt');
       await expect(renderChatSystem(MODES.hint!)).toMatchFileSnapshot(
-        './__snapshots__/prompts/chat-v2-coding-hint-only.txt',
+        './__snapshots__/prompts/chat-v3-coding-hint-only.txt',
       );
     });
     it('keeps the uncertainty and never-ran-code rules in every mode', () => {

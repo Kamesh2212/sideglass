@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ConversationSchema, MessageSchema } from './conversations';
 import type { ErrorCode } from './errors';
 import { ProviderIdSchema, type ProviderId } from './providers';
+import { ImageIdSchema } from './screen';
 
 export const MAX_CHAT_TEXT_LENGTH = 200_000;
 export const MAX_ID_LENGTH = 64;
@@ -95,6 +96,8 @@ export const ChatSendRequestSchema = z.strictObject({
   provider: ProviderIdSchema,
   model: ModelIdSchema,
   text: z.string().max(MAX_CHAT_TEXT_LENGTH * 2),
+  /** An image held by the main process (issue 18). It is used once; the stored text gets a marker, not the image. */
+  imageId: ImageIdSchema.optional(),
 });
 export type ChatSendRequest = z.infer<typeof ChatSendRequestSchema>;
 
