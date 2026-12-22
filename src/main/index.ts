@@ -762,6 +762,67 @@ void app.whenReady().then(() => {
       shortcutActions: shortcutActions,
       trayMenu: () => buildTrayMenuTemplate(trayActions),
       trayTooltip: () => tray?.getTooltip() ?? '',
+      seed: (spec) => {
+        const none = { provider: null, model: null } as const;
+        for (const c of spec.conversations ?? []) {
+          const made = conversations.conversations.create({ title: c.title, ...none });
+          c.messages.forEach((text, i) =>
+            conversations.messages.append(made.id, {
+              role: i % 2 === 0 ? 'user' : 'assistant',
+              text,
+              status: 'complete',
+              ...none,
+            }),
+          );
+        }
+        for (let n = 0; n < (spec.fillerMessages ?? 0); n++) {
+          if (n % 100 === 0) conversations.conversations.create({ title: `Filler ${n / 100}`, ...none });
+          const parent = conversations.conversations.list().find((c) => c.title === `Filler ${Math.floor(n / 100)}`);
+          if (parent) {
+            conversations.messages.append(parent.id, {
+              role: 'user',
+              text: `filler message ${n} about bulkterm and other words`,
+              status: 'complete',
+              ...none,
+            });
+          }
+        }
+        for (const s of spec.sessions ?? []) {
+          const made = sessions.sessions.create({ title: s.title, modeId: null, ...none });
+          s.segments.forEach((text, i) =>
+            sessions.segments.append(made.id, {
+              source: 'microphone',
+              speaker: null,
+              text,
+              startMs: i * 1000,
+              endMs: i * 1000 + 900,
+            }),
+          );
+          for (const question of s.answers ?? []) {
+            answerRepo.create({
+              sessionId: made.id,
+              eventId: null,
+              parentId: null,
+              kind: 'answer',
+              question,
+              provider: 'openai',
+              model: 'test-model',
+              promptVersion: 'answer@2',
+              modeId: null,
+            });
+          }
+          if (s.notes) {
+            notesRepo.save({
+              sessionId: made.id,
+              notes: { summary: s.notes, topics: [], decisions: [], actionItems: [], openQuestions: [], risks: [] },
+              promptVersion: 'summary@1',
+              ...none,
+            });
+          }
+          sessions.sessions.setStatus(made.id, 'completed', Date.now());
+        }
+        emit('conversations:changed', undefined);
+      },
       setSystemTheme: (dark) => themeService.setSystemOverride(dark),
       ...(testScreen ? { screen: testScreen } : {}),
       ...(testKnowledge ? { knowledge: testKnowledge } : {}),
