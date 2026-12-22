@@ -8,6 +8,7 @@ const SAVE_DELAY_MS = 500;
 export interface WindowManagerOptions {
   settings: SettingsService;
   preloadPath: string;
+  iconPath: string;
   url: string;
   emit: Emit;
   /** Called right after the window is created, before it is loaded or shown (capture protection is applied then). */
@@ -118,6 +119,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
         maximizable: false,
         fullscreenable: false,
         show: false,
+        icon: options.iconPath,
         webPreferences: {
           preload: options.preloadPath,
           contextIsolation: true,

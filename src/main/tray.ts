@@ -26,10 +26,6 @@ export interface TrayHandle {
   destroy(): void;
 }
 
-/** Placeholder icon (issue 11 replaces it): a blue disc with a white ring, readable on light and dark taskbars. */
-export const PLACEHOLDER_ICON_DATA_URL =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAhklEQVR4nO3WwQ2AMAxD0SzDZIzPEHBvITiOIVVVSz3CfwcqYbYW2AmuLCyHtC/c9gM6EggT9iC/x2mEMk4h1PEWURKHEaWA7FVLI9AXvW1uALoFmBdQ/hEOAXiCRJ/rAAwietz4EIAvEVDcRvghUSPCcSWCjt8hMleUinsQdOkwC5GHp94FgEioghsrGgAAAAAASUVORK5CYII=';
-
 export function createTray(deps: TrayDeps, actions: TrayActions): TrayHandle {
   const tray = new deps.Tray(deps.icon);
   tray.setToolTip('Sideglass');

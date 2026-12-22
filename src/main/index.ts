@@ -40,7 +40,8 @@ import { applySecurity } from './security';
 import { createSettingsService } from './settings-service';
 import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
-import { createTray, PLACEHOLDER_ICON_DATA_URL, type TrayHandle } from './tray';
+import { APP_ICON, assetPath, TRAY_ICON } from './assets';
+import { createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
 import type { ChatService } from '../services/chat/chat-service';
@@ -84,6 +85,14 @@ if (!app.requestSingleInstanceLock()) {
     if (windows?.getWindow()) windows.show();
     else showWhenReady = true;
   });
+}
+
+/** Icons live in `assets/`: next to the app archive when packaged, in the project folder otherwise. */
+function assetFile(name: string): string {
+  return assetPath(
+    { isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() },
+    name,
+  );
 }
 
 function startupErrorText(error: unknown): string {
@@ -158,6 +167,7 @@ void app.whenReady().then(() => {
   windows = createWindowManager({
     settings,
     preloadPath: path.join(__dirname, 'preload.js'),
+    iconPath: assetFile(APP_ICON),
     url: devServerUrl ?? `${APP_ORIGIN}/`,
     emit,
     onCreated: (window) => capture.attach(window),
@@ -276,7 +286,7 @@ void app.whenReady().then(() => {
   manager.create();
   shortcuts.start();
   tray = createTray(
-    { Tray, Menu, icon: nativeImage.createFromDataURL(PLACEHOLDER_ICON_DATA_URL) },
+    { Tray, Menu, icon: nativeImage.createFromPath(assetFile(TRAY_ICON)) },
     {
       show: () => manager.show(),
       openSettings: () => {

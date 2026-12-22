@@ -8,6 +8,8 @@ const config: ForgeConfig = {
     name: 'Sideglass',
     executableName: 'Sideglass',
     asar: true,
+    icon: 'assets/icon',
+    extraResource: ['assets'],
   },
   makers: [],
   plugins: [

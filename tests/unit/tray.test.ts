@@ -38,3 +38,12 @@ describe('tray', () => {
     expect(instance.destroy).toHaveBeenCalled();
   });
 });
+
+describe('icon files', () => {
+  it('come from resources when packaged and from the project folder otherwise', async () => {
+    const { assetPath, TRAY_ICON } = await import('../../src/main/assets');
+    const base = { resourcesPath: 'R', appPath: 'A' };
+    expect(assetPath({ ...base, isPackaged: true }, TRAY_ICON).replaceAll('\\', '/')).toBe('R/assets/tray.png');
+    expect(assetPath({ ...base, isPackaged: false }, TRAY_ICON).replaceAll('\\', '/')).toBe('A/assets/tray.png');
+  });
+});
