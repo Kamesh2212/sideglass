@@ -172,8 +172,7 @@ void app.whenReady().then(() => {
     settings,
     actions: {
       toggleWindow: () => windows?.toggle(),
-      // Click-through is added in the next step.
-      toggleClickThrough: () => undefined,
+      toggleClickThrough: () => windows?.toggleClickThrough(),
       moveUp: () => windows?.move('up'),
       moveDown: () => windows?.move('down'),
       moveLeft: () => windows?.move('left'),
@@ -224,6 +223,10 @@ void app.whenReady().then(() => {
     onCreated: (window) => capture.attach(window),
     // Hiding, losing focus or reloading ends any recording and re-registers the shortcut.
     onLoseFocus: () => shortcuts.setRecording(false),
+    onClickThroughChange: (on) => {
+      emit('window:click-through', on);
+      tray?.refresh();
+    },
   });
   const manager = windows;
   startLoginItem({
@@ -255,7 +258,11 @@ void app.whenReady().then(() => {
         (url) => shell.openExternal(url),
       ),
       ...createSettingsHandlers(settings),
-      ...createWindowHandlers({ hide: () => manager.hide(), minimise: () => manager.minimise() }),
+      ...createWindowHandlers({
+        hide: () => manager.hide(),
+        minimise: () => manager.minimise(),
+        isClickThrough: () => manager.isClickThrough(),
+      }),
       ...createShortcutHandlers(shortcuts),
       ...createCaptureHandlers(capture),
       ...createCredentialHandlers(
@@ -356,6 +363,8 @@ void app.whenReady().then(() => {
         emit('window:open-settings', undefined);
       },
       quit: () => app.quit(),
+      isClickThrough: () => manager.isClickThrough(),
+      setClickThrough: (on) => manager.setClickThrough(on),
     },
   );
   if (showWhenReady) manager.show();

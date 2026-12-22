@@ -21,6 +21,7 @@ export const otherHandlerStubs: Pick<
   | 'app:openExternal'
   | 'window:hide'
   | 'window:minimise'
+  | 'window:get-click-through'
   | 'shortcut:get-status'
   | 'shortcut:change'
   | 'shortcut:set-recording'
@@ -52,6 +53,7 @@ export const otherHandlerStubs: Pick<
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
+  'window:get-click-through': () => false,
   'shortcut:get-status': () => shortcutStatuses,
   'shortcut:change': () => shortcutStatuses,
   'shortcut:set-recording': () => undefined,

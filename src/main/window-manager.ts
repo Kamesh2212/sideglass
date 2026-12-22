@@ -26,6 +26,8 @@ export interface WindowManagerOptions {
   onCreated: (window: BrowserWindow) => void;
   /** Called when the window is hidden, loses focus or reloads (the shortcut manager re-registers then). */
   onLoseFocus: () => void;
+  /** Called after click-through was switched on or off (the page and the tray show it). */
+  onClickThroughChange: (on: boolean) => void;
 }
 
 export interface WindowManager {
@@ -37,6 +39,10 @@ export interface WindowManager {
   minimise(): void;
   /** Moves the window one step (40 px), staying inside the work area. Does nothing while it is hidden. */
   move(direction: Direction): void;
+  /** Mouse clicks pass to the window behind. Never stored: it is off at every start. */
+  setClickThrough(on: boolean): void;
+  toggleClickThrough(): void;
+  isClickThrough(): boolean;
   /** Call on `before-quit` and on the window's `query-session-end`: closing then really closes. */
   markQuitting(): void;
   /** Saves the bounds now. */
@@ -76,6 +82,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
   let win: BrowserWindow | null = null;
   let quitting = false;
   let saveTimer: NodeJS.Timeout | null = null;
+  let clickThrough = false;
 
   function saveBounds(): void {
     if (saveTimer) clearTimeout(saveTimer);
@@ -192,6 +199,17 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     minimise() {
       if (win && !win.isDestroyed()) win.minimize();
     },
+    setClickThrough(on) {
+      if (on === clickThrough) return;
+      clickThrough = on;
+      // `forward` keeps mouse-move events coming to the page; clicks still pass through.
+      if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(on, on ? { forward: true } : undefined);
+      options.onClickThroughChange(on);
+    },
+    toggleClickThrough() {
+      this.setClickThrough(!clickThrough);
+    },
+    isClickThrough: () => clickThrough,
     move(direction) {
       if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return;
       const current = win.getBounds();

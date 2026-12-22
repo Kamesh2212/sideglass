@@ -13,6 +13,8 @@ interface SettingsState {
   /** The reason the last shortcut change was refused, and which shortcut it was for. Shown next to that control. */
   shortcutError: { name: ShortcutName; message: string } | null;
   ready: boolean;
+  /** Mouse clicks pass through the window. Not a setting: main keeps it and it is off at every start. */
+  clickThrough: boolean;
   capture: CaptureStatus | null;
   /** The reason the last capture change or test failed. Shown in the Screen capture section. */
   captureError: string | null;
@@ -38,6 +40,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   error: null,
   shortcutError: null,
   ready: false,
+  clickThrough: false,
   capture: null,
   captureError: null,
   testing: false,
@@ -48,9 +51,13 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       api.settings.onChanged((settings) => set({ settings })),
       api.shortcut.onStatus((shortcuts) => set({ shortcuts })),
       api.capture.onStatus((capture) => set({ capture })),
+      api.window.onClickThrough((clickThrough) => set({ clickThrough })),
       api.window.onShown(() => void useSettingsStore.getState().refreshCapture()),
     ];
     void useSettingsStore.getState().refreshCapture();
+    void api.window.getClickThrough().then((r) => {
+      if (r.ok) set({ clickThrough: r.value });
+    });
     let active = true;
     void Promise.all([api.settings.get(), api.app.info(), api.shortcut.getStatus()]).then(
       ([settings, info, shortcuts]) => {

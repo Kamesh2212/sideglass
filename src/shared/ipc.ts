@@ -77,6 +77,8 @@ export const contract = {
   'settings:update': { request: RendererSettingsPatchSchema, response: SettingsSchema },
   'window:hide': { request: z.undefined(), response: z.undefined() },
   'window:minimise': { request: z.undefined(), response: z.undefined() },
+  // Click-through is never stored: it is off at every start. The page only shows whether it is on.
+  'window:get-click-through': { request: z.undefined(), response: z.boolean() },
   'shortcut:get-status': { request: z.undefined(), response: ShortcutStatusesSchema },
   // Fails with `invalid_shortcut`, `shortcut_conflict` (another of ours has it) or `shortcut_unavailable`.
   'shortcut:change': {
@@ -130,6 +132,7 @@ export const events = {
   'shortcut:status': ShortcutStatusesSchema,
   // A scroll shortcut was pressed: the page scrolls its answer area.
   'window:scroll': ScrollEventSchema,
+  'window:click-through': z.boolean(),
   'capture:status': CaptureStatusSchema,
   'credentials:changed': CredentialsStatusSchema,
   'history:changed': HistoryStateSchema,
@@ -170,6 +173,9 @@ export interface SideglassApi {
   window: {
     hide(): Promise<Result<undefined>>;
     minimise(): Promise<Result<undefined>>;
+    getClickThrough(): Promise<Result<boolean>>;
+    /** Fires when click-through is switched on or off (by its shortcut or the tray). */
+    onClickThrough(listener: (on: boolean) => void): () => void;
     /** Fires when the window is shown, so the page can focus its main control. */
     onShown(listener: () => void): () => void;
     /** Fires when the tray's Settings item is chosen. */
