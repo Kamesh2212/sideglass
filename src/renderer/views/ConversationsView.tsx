@@ -207,12 +207,12 @@ export function ConversationsView() {
                   >
                     <span className="block truncate text-sm font-medium">{e.title ?? 'Unreadable title'}</span>
                     <span className="block truncate text-xs text-neutral-600 dark:text-neutral-400">
-                      <span
+                      <small
                         data-testid="row-type"
                         className="mr-1 rounded border border-neutral-400 px-1 dark:border-neutral-500"
                       >
                         {isSession ? 'Session' : 'Conversation'}
-                      </span>
+                      </small>
                       {isSession
                         ? e.id === activeSessionId
                           ? 'Listening now'

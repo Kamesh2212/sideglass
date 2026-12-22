@@ -516,7 +516,9 @@ app.on('before-quit', (event) => {
   // A listening session is stopped and saved first; the quit then starts again and goes through.
   if (!quitSettled && sessionManager?.isActive()) {
     event.preventDefault();
-    void sessionManager.stopIfActive().finally(() => {
+    // A capture that will not stop must not keep the app from quitting: after 5 s it quits anyway.
+    const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 5000).unref());
+    void Promise.race([sessionManager.stopIfActive(), giveUp]).finally(() => {
       quitSettled = true;
       app.quit();
     });

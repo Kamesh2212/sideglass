@@ -75,6 +75,7 @@ test('AC2: no Node in the page and no ipcRenderer exposed', async () => {
       'conversations',
       'audio',
       'transcription',
+      'sessions',
     ],
     appKeys: ['info', 'openExternal', 'clearAllData'],
   });

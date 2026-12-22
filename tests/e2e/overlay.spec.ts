@@ -238,7 +238,10 @@ test('AC7: shortcuts are configurable, a combination of ours is refused, and fai
     const status = Object.fromEntries(
       [...names, 'scrollDown'].map((n) => [n, { accelerator: 'Control+Alt+X', registered: n !== 'scrollDown' }]),
     );
-    BrowserWindow.getAllWindows()[0]!.webContents.send('shortcut:status', status);
+    // The hidden capture window (made when Settings lists microphones) is not the page that shows the notice.
+    BrowserWindow.getAllWindows()
+      .find((w) => w.isVisible())!
+      .webContents.send('shortcut:status', status);
   });
   await expect(page.getByTestId('shortcut-notice-scrollDown')).toBeVisible();
 
