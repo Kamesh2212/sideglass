@@ -44,3 +44,4 @@ Made by Claude while the user was away; the user can overrule any of them. Detai
   says so - limits the cost of one message
 - 2026-12-20 - Chat split into engine (08) and interface (08b) - each stays small enough to review
 - 2026-12-22 - Export and clear-all-data run in main; export content never passes through the renderer; clear-all keeps the database file and the app running - simpler and safer
+- 2026-12-22 - Own logger `src/main/log.ts` with a field allow-list; never error messages or stacks - SDK errors can echo request content

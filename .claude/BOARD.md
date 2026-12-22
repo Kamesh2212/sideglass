@@ -3,23 +3,22 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 09 (conversations, export, clear data). 723 unit (2 skipped) and 67 e2e pass. 10 active (dev-10).
-- Next: write brief 10 (diagnostics, hardening, V1 acceptance; `.claude/issues/10.md`). Check in 10: clear-all leaves window position (bounds null, window not moved); model_cache clear only unit-tested.
-- Carry into 09 or 10: `trimmed` note is lost after restart (only known from send/retry); no e2e for "Jump to latest" or the trimmed note; e2e stubs `shell.openExternal` by assigning
-  on Electron's `shell` in main (fragile). Anthropic SDK retries 429 twice: tests must script three.
-- Then 10, 11.
+- Last merged: issue 10 (log, fuses, acceptance doc). 728 unit (2 skipped) and 71 e2e pass. Nothing active.
+- Next: write brief 11 (installer, icon, start with Windows; `.claude/issues/11.md`). `test:e2e` now packages and checks fuses first.
+- Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
 - Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
 - Traps: `start_session` works only on a turn started by the user's own message; on report-started turns use an `Agent`
   subagent with `isolation: worktree`. Save files as UTF-8 (one U+FFFD slipped in during 06). `cd` into a worktree moves
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-- 10: session local_053128cc-edc2-4491-bcba-d916cd14496b (dev-10), branch issue-10, Sonnet high (Hard tier: fuses and log privacy). Brief `.claude/briefs/10.md`.
+(none)
 
 ## Queue (top = next)
 11 Installer, icon, start with Windows
 
 ## For the user
+- Manual steps M1-M5 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
 - Review the "Model" decisions in DECISIONS.md.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
   Tests do not press system-wide keys or click the tray.
@@ -48,6 +47,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   unit and 59 e2e tests pass. Links are buttons calling the bridge; main re-validates `https:`. Accepted deviation: keyboard
   retry tested on 429/stopped since 401 maps to Settings.
 - 09 / 1 / approved (reviewed `index.ts` clear-data wiring): architect rerun: 723 unit and 67 e2e pass. Delete is refused while locked.
+- 10 / 1 / approved (full review of `log.ts`): architect rerun: 728 unit and 71 e2e pass (one flake on first run), fuse check ok.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
