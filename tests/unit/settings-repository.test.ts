@@ -76,6 +76,7 @@ describe('settings repository (AC3)', () => {
       screenContext: false,
       askScreenShortcut: 'Control+Alt+S',
       summarizeOnStop: false,
+      theme: 'system',
     });
   });
 

@@ -1,6 +1,7 @@
 import { ApiKeySettings } from '../components/ApiKeySettings';
 import { HistoryNotice } from '../components/HistoryNotice';
 import { DataSettings } from '../components/DataSettings';
+import { DiagnosticsSettings } from '../components/DiagnosticsSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ScreenSettings } from '../components/ScreenSettings';
 import { ModesSettings } from '../components/ModesSettings';
@@ -9,7 +10,7 @@ import { DetectionSettings } from '../components/DetectionSettings';
 import { ListeningSettings } from '../components/ListeningSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
 import { SHORTCUT_NAMES } from '../../shared/shortcut';
-import { MAX_OPACITY, MIN_OPACITY } from '../../shared/settings';
+import { MAX_OPACITY, MIN_OPACITY, type Theme } from '../../shared/settings';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 
@@ -20,6 +21,7 @@ export function SettingsView() {
   const setStartWithWindows = useSettingsStore((s) => s.setStartWithWindows);
   const setOpacity = useSettingsStore((s) => s.setOpacity);
   const setCompactMode = useSettingsStore((s) => s.setCompactMode);
+  const setTheme = useSettingsStore((s) => s.setTheme);
   const show = useViewStore((s) => s.show);
   return (
     <div data-testid="settings-view" className="space-y-5 p-4">
@@ -94,6 +96,21 @@ export function SettingsView() {
         </p>
       </div>
 
+      <label className="block">
+        <span className="block text-sm font-medium">Theme</span>
+        <select
+          data-testid="theme-select"
+          className="mt-1 rounded border border-neutral-400 bg-white px-2 py-1 text-sm dark:border-neutral-500 dark:bg-neutral-900"
+          value={settings?.theme ?? 'system'}
+          disabled={!settings}
+          onChange={(e) => void setTheme(e.target.value as Theme)}
+        >
+          <option value="system">Follow Windows</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
+
       <label className="flex items-start gap-3">
         <input
           type="checkbox"
@@ -136,6 +153,8 @@ export function SettingsView() {
       <ScreenSettings />
 
       <CaptureSettings />
+
+      <DiagnosticsSettings />
 
       <DataSettings />
 

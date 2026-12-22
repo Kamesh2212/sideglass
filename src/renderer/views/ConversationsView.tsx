@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { MAX_TITLE_LENGTH, type Conversation, type ExportFormat } from '../../shared/conversations';
 import type { Session } from '../../shared/sessions';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { SearchBox, SearchResults } from '../components/SearchBox';
+import { useSearchStore } from '../stores/search-store';
 import { HistoryNotice } from '../components/HistoryNotice';
 import { focusRing } from '../components/chat/styles';
 import { relativeTime } from '../lib/relative-time';
@@ -106,6 +108,7 @@ export function ConversationsView() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noActions = locked || historyLocked;
+  const searching = useSearchStore((s) => s.query.trim().length >= 2);
 
   useEffect(() => {
     void useConversationsStore.getState().load();
@@ -158,6 +161,8 @@ export function ConversationsView() {
         </button>
       </div>
       <HistoryNotice />
+      <SearchBox />
+      {searching && <SearchResults />}
       {error && (
         <p role="alert" data-testid="conversations-error" className="text-sm text-red-800 dark:text-red-300">
           {error}
@@ -173,12 +178,12 @@ export function ConversationsView() {
           {sessionError}
         </p>
       )}
-      {loaded && sessionsLoaded && !noActions && !error && entries.length === 0 && (
+      {!searching && loaded && sessionsLoaded && !noActions && !error && entries.length === 0 && (
         <p data-testid="conversations-empty" className="text-sm text-neutral-700 dark:text-neutral-300">
           No saved conversations or sessions yet.
         </p>
       )}
-      {!noActions && (
+      {!noActions && !searching && (
         <ul data-testid="conversation-list" className="divide-y divide-neutral-200 dark:divide-neutral-700">
           {entries.map((e) => {
             const isSession = e.kind === 'session';

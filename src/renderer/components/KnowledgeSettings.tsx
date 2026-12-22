@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   MAX_KNOWLEDGE_CHARS,
   MAX_KNOWLEDGE_ITEMS,
@@ -8,6 +8,7 @@ import {
   type KnowledgeItem,
 } from '../../shared/knowledge';
 import { SOURCE_LABELS, sizeLabel } from '../lib/knowledge-refs';
+import { useJumpStore } from '../stores/jump-store';
 import { useKnowledgeStore } from '../stores/knowledge-store';
 import { ConfirmDialog } from './ConfirmDialog';
 import { focusRing, secondaryButton } from './chat/styles';
@@ -155,6 +156,7 @@ function Row({
   const [shown, setShown] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const problem = knowledgeProblemText(item.status, item.errorCode);
+  const jumpedHere = useJumpStore((s) => s.target?.id === item.id);
 
   const togglePreview = async () => {
     if (shown !== null || previewError !== null) {
@@ -166,6 +168,11 @@ function Row({
     if (result.ok) setShown(result.value.preview === '' ? '(nothing to show)' : result.value.preview);
     else setPreviewError(result.error.message);
   };
+
+  // A search result for this item opens its preview.
+  useEffect(() => {
+    if (jumpedHere && shown === null && previewError === null && item.status === 'ready') void togglePreview();
+  }, [jumpedHere]);
 
   return (
     <li

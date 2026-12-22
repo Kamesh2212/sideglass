@@ -103,6 +103,35 @@ export const log: Logger = {
   error: (area, code, extra) => current.error(area, code, extra),
 };
 
+/** One line as `createLogger` writes it: time, level, area, code, then only the allowed `key=value` fields. */
+const LOG_LINE = new RegExp(
+  `^\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z (?:info|warn|error) [A-Za-z0-9._:-]{1,40} [A-Za-z0-9._:-]{1,40}(?: (?:${[...ALLOWED_FIELDS].join('|')})=[A-Za-z0-9._:-]{1,40})*$`,
+);
+
+/** True only for a line the logger itself could have written. */
+export function isLogLine(line: string): boolean {
+  return LOG_LINE.test(line);
+}
+
+/**
+ * The last `count` lines of the log (the older file fills in after a rotation), each checked again against the logger's
+ * format: a line that does not fit is dropped. Never throws: a missing or half-rotated file gives fewer lines.
+ */
+export function readRecentLog(filePath: string, count = 50): string[] {
+  const lines: string[] = [];
+  for (const file of [filePath, `${filePath}.1`]) {
+    if (lines.length >= count) break;
+    try {
+      const text = fs.readFileSync(file, 'utf8');
+      const kept = text.split(/\r?\n/).filter(isLogLine);
+      lines.unshift(...kept.slice(-(count - lines.length)));
+    } catch {
+      // Missing, locked or rotating right now: that file adds nothing.
+    }
+  }
+  return lines.slice(-count);
+}
+
 export function initLog(logger: Logger): void {
   current = logger;
 }

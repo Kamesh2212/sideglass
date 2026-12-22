@@ -14,9 +14,21 @@ export interface TestHooks {
    * `image` set, the only source is a fake screen that returns that file; with `uploadFile` set, the upload dialog
    * returns that file. `captureDelayMs` holds a capture open so a test can see the indicator.
    */
+  /** Issue 21: writes saved conversations and sessions straight into the history (it must be ready). */
+  seed?: (spec: SeedSpec) => void;
+  /** Issue 21: pretends Windows switched to dark (`true`) or light; `null` goes back to the real setting. */
+  setSystemTheme?: (dark: boolean | null) => void;
   /** Knowledge base (issue 20): with `files` set, the "add documents" dialog returns these paths instead of opening. */
   knowledge?: { files: string[] | null };
   screen?: { image: string | null; uploadFile: string | null; captureDelayMs: number };
+}
+
+export interface SeedSpec {
+  conversations?: { title: string; messages: string[] }[];
+  /** Each session ends `completed`; `answers` are typed questions, `notes` becomes the summary. */
+  sessions?: { title: string; segments: string[]; answers?: string[]; notes?: string }[];
+  /** This many short messages, spread over conversations of 100. */
+  fillerMessages?: number;
 }
 
 export function installTestHooks(

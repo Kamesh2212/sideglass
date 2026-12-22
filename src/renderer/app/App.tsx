@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { SHORTCUT_LABELS, SHORTCUT_NAMES } from '../../shared/shortcut';
+import { JumpEffect } from '../components/JumpEffect';
+import { useSearchStore } from '../stores/search-store';
 import { ListenNotice } from '../components/ListenNotice';
 import { ListeningBanner } from '../components/ListeningBanner';
 import { ScreenDialogs } from '../components/ScreenDialogs';
@@ -16,6 +18,7 @@ import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useSessionsStore } from '../stores/sessions-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useScreenStore } from '../stores/screen-store';
+import { useThemeStore } from '../stores/theme-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
 import { ConversationsView } from '../views/ConversationsView';
@@ -34,6 +37,7 @@ export function App() {
   const failed = SHORTCUT_NAMES.filter((name) => shortcuts && !shortcuts[name].registered);
 
   useEffect(() => useSettingsStore.getState().init(), []);
+  useEffect(() => useThemeStore.getState().init(), []);
   // Keeps the list of conversations current, and closes the open one when it was deleted.
   useEffect(() => useConversationsStore.getState().init(), []);
   useEffect(() => useSessionHistoryStore.getState().init(), []);
@@ -50,6 +54,19 @@ export function App() {
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
 
+  // Ctrl+K anywhere in the window opens the history and puts the keyboard in its search field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        show('conversations');
+        useSearchStore.getState().requestFocus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [show]);
+
   useEffect(() => {
     const api = window.sideglass.window;
     const stopShown = api.onShown(() => {
@@ -64,11 +81,12 @@ export function App() {
   }, [show]);
 
   return (
-    <div className="flex h-screen flex-col bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
+    <div className="flex h-screen flex-col bg-(--sg-bg) text-(--sg-fg)">
       <TitleBar slim={collapsed} />
       {!collapsed && <ListeningBanner />}
       {view !== 'listening' && !collapsed && <ListenNotice />}
       <ScreenDialogs />
+      <JumpEffect />
       {error && (
         <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {error}

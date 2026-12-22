@@ -6,19 +6,23 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  clipboard,
+  nativeTheme,
   protocol,
   safeStorage,
   session,
   shell,
   Tray,
 } from 'electron';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
 import { removeAiEnvironment } from './ai-env';
-import { initLog, createLogger, log } from './log';
+import { initLog, createLogger, log, readRecentLog } from './log';
+import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createCaptureProtection } from './capture-protection';
 import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
@@ -47,6 +51,11 @@ import { createChatHandlers } from './ipc/chat-handlers';
 import { createConversationHandlers } from './ipc/conversation-handlers';
 import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
+import { createDiagnosticsHandlers } from './ipc/diagnostics-handlers';
+import { collectDiagnostics } from './diagnostics';
+import { createThemeHandlers } from './ipc/theme-handlers';
+import { createThemeService } from './theme-service';
+import { createSearchHandlers } from './ipc/search-handlers';
 import { createHistoryHandlers, withHistoryRefresh } from './ipc/history-handlers';
 import { createModelHandlers } from './ipc/model-handlers';
 import { createEmitter } from './ipc/emit';
@@ -220,6 +229,7 @@ void app.whenReady().then(() => {
     classifier,
     models: modelCatalog,
     chat,
+    search,
   } = createServices({
     database,
     userDataPath: app.getPath('userData'),
@@ -235,6 +245,13 @@ void app.whenReady().then(() => {
   });
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
+  const modelCache = createModelCacheRepository(database);
+  const themeService = createThemeService({
+    native: nativeTheme,
+    theme: () => settings.get().theme,
+    onSettingChange: (listener) => void settings.onChange((next, previous) => listener(next.theme, previous.theme)),
+    emit: (resolved) => emit('theme:changed', resolved),
+  });
 
   const shortcutActions = {
     toggleWindow: () => windows?.toggle(),
@@ -533,6 +550,7 @@ void app.whenReady().then(() => {
                 forgetSession();
                 // The key was replaced: the search index of the old one is dropped.
                 knowledgeService.invalidate();
+                search.drop();
                 emit('conversations:changed', undefined);
                 emit('knowledge:changed', undefined);
                 return state;
@@ -542,6 +560,7 @@ void app.whenReady().then(() => {
         (state) => {
           log.info('history', state.state === 'ready' ? 'ready' : `locked_${state.reason}`);
           knowledgeService.invalidate();
+          search.drop();
           emit('history:changed', state);
         },
       ),
@@ -588,6 +607,31 @@ void app.whenReady().then(() => {
         model: () => detectionModel(true),
       }),
       ...createNotesHandlers({ service: notes, ensureReady: () => void history.cipher() }),
+      ...createDiagnosticsHandlers({
+        collect: () =>
+          collectDiagnostics({
+            app: {
+              version: app.getVersion(),
+              electron: process.versions.electron,
+              windowsBuild: parseWindowsBuild(os.release()),
+            },
+            database: () => ({
+              schemaVersion: (database?.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
+              sizeBytes: fs.statSync(path.join(app.getPath('userData'), 'sideglass.db')).size,
+            }),
+            history: () => history.current(),
+            keys: () => providerKeys.status(),
+            modelListAt: (provider) => modelCache.get(provider)?.fetchedAt ?? null,
+            audio: () => audio.status(),
+            transcription: () => transcription.status(),
+            capture: () => capture.getStatus(),
+            log: () => readRecentLog(path.join(app.getPath('userData'), 'logs', 'sideglass.log')),
+            now: Date.now,
+          }),
+        writeClipboard: (text) => clipboard.writeText(text),
+      }),
+      ...createThemeHandlers(themeService),
+      ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({
         service: knowledgeService,
         ensureReady: () => void history.cipher(),
@@ -674,6 +718,7 @@ void app.whenReady().then(() => {
           clearKnowledge: () => {
             knowledgeRepo.deleteAll();
             knowledgeService.invalidate();
+            search.drop();
           },
           announce: async () => {
             log.info('data', 'cleared_all');
@@ -717,6 +762,68 @@ void app.whenReady().then(() => {
       shortcutActions: shortcutActions,
       trayMenu: () => buildTrayMenuTemplate(trayActions),
       trayTooltip: () => tray?.getTooltip() ?? '',
+      seed: (spec) => {
+        const none = { provider: null, model: null } as const;
+        for (const c of spec.conversations ?? []) {
+          const made = conversations.conversations.create({ title: c.title, ...none });
+          c.messages.forEach((text, i) =>
+            conversations.messages.append(made.id, {
+              role: i % 2 === 0 ? 'user' : 'assistant',
+              text,
+              status: 'complete',
+              ...none,
+            }),
+          );
+        }
+        for (let n = 0; n < (spec.fillerMessages ?? 0); n++) {
+          if (n % 100 === 0) conversations.conversations.create({ title: `Filler ${n / 100}`, ...none });
+          const parent = conversations.conversations.list().find((c) => c.title === `Filler ${Math.floor(n / 100)}`);
+          if (parent) {
+            conversations.messages.append(parent.id, {
+              role: 'user',
+              text: `filler message ${n} about bulkterm and other words`,
+              status: 'complete',
+              ...none,
+            });
+          }
+        }
+        for (const s of spec.sessions ?? []) {
+          const made = sessions.sessions.create({ title: s.title, modeId: null, ...none });
+          s.segments.forEach((text, i) =>
+            sessions.segments.append(made.id, {
+              source: 'microphone',
+              speaker: null,
+              text,
+              startMs: i * 1000,
+              endMs: i * 1000 + 900,
+            }),
+          );
+          for (const question of s.answers ?? []) {
+            answerRepo.create({
+              sessionId: made.id,
+              eventId: null,
+              parentId: null,
+              kind: 'answer',
+              question,
+              provider: 'openai',
+              model: 'test-model',
+              promptVersion: 'answer@2',
+              modeId: null,
+            });
+          }
+          if (s.notes) {
+            notesRepo.save({
+              sessionId: made.id,
+              notes: { summary: s.notes, topics: [], decisions: [], actionItems: [], openQuestions: [], risks: [] },
+              promptVersion: 'summary@1',
+              ...none,
+            });
+          }
+          sessions.sessions.setStatus(made.id, 'completed', Date.now());
+        }
+        emit('conversations:changed', undefined);
+      },
+      setSystemTheme: (dark) => themeService.setSystemOverride(dark),
       ...(testScreen ? { screen: testScreen } : {}),
       ...(testKnowledge ? { knowledge: testKnowledge } : {}),
     },
