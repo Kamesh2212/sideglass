@@ -178,6 +178,7 @@ describe('emitter', () => {
       'answers:finished',
       'knowledge:changed',
       'theme:changed',
+      'update:changed',
       'modes:changed',
       'screen:state',
       'screen:captured',
