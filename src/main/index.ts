@@ -25,6 +25,7 @@ import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createAudioHandlers } from './ipc/audio-handlers';
 import { createTranscriptionHandlers } from './ipc/transcription-handlers';
+import { createSessionHandlers } from './ipc/session-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { clearAllData } from './clear-data';
 import { createChatHandlers } from './ipc/chat-handlers';
@@ -57,6 +58,7 @@ import { createAudioCaptureService } from '../services/audio/audio-capture-servi
 import { resolveRealtimeUrl } from '../services/ai/endpoints';
 import { createOpenAIRealtimeProvider } from '../services/transcription/openai-realtime';
 import { createTranscriptionService, type TranscriptionService } from '../services/transcription/transcription-service';
+import { createSessionManager, type SessionManager } from '../services/sessions/session-manager';
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
@@ -100,6 +102,9 @@ let chatService: ChatService | null = null;
 let windows: WindowManager | null = null;
 let captureWindow: ReturnType<typeof createCaptureWindow> | null = null;
 let transcriptionService: TranscriptionService | null = null;
+let sessionManager: SessionManager | null = null;
+/** Set once a listening session has been stopped on quit, so the next quit goes through. */
+let quitSettled = false;
 let tray: TrayHandle | null = null;
 /** A second launch can arrive before the window exists; it is shown as soon as it does. */
 let showWhenReady = false;
@@ -158,6 +163,7 @@ void app.whenReady().then(() => {
     providerKeys,
     history,
     conversations,
+    sessions,
     models: modelCatalog,
     chat,
   } = createServices({
@@ -229,18 +235,50 @@ void app.whenReady().then(() => {
         allowLocalTest: !app.isPackaged,
       }),
     now: Date.now,
-    onSegment: (segment) => emit('transcription:segment', segment),
+    onSegment: (segment) => {
+      emit('transcription:segment', segment);
+      sessionManager?.handleSegment(segment);
+    },
     onStatus: (status) => emit('transcription:status', status),
     // Code only, never text.
     onFailure: (_source, code) => log.warn('transcription', code),
   });
   transcriptionService = transcription;
+  const sessionsManager = createSessionManager({
+    repo: sessions,
+    audio,
+    transcription,
+    settings: () => {
+      const now = settings.get();
+      return {
+        listenMicrophone: now.listenMicrophone,
+        listenSystemAudio: now.listenSystemAudio,
+        microphoneDeviceId: now.microphoneDeviceId,
+      };
+    },
+    checkKey: async () => {
+      await providerKeys.getKey('openai');
+    },
+    ensureHistoryReady: () => void history.cipher(),
+    now: Date.now,
+    emitState: (runtime) => {
+      emit('sessions:state', runtime);
+      tray?.setListening(runtime.state === 'listening' || runtime.state === 'paused' ? runtime.state : null);
+    },
+    emitSegment: (segment) => emit('sessions:segment', segment),
+    emitPartial: (partial) => emit('sessions:partial', partial),
+    // Codes only, never transcript text.
+    onFailure: (area, code) => log.warn('sessions', code, { area }),
+  });
+  sessionManager = sessionsManager;
   startAudioProbe({ isPackaged: app.isPackaged, env: process.env, audio, getMetrics: () => app.getAppMetrics() });
   windows = createWindowManager({
     settings,
     preloadPath: path.join(__dirname, 'preload.js'),
     iconPath: assetFile(APP_ICON),
     startHidden: process.argv.includes(HIDDEN_ARG),
+    // Closing the window hides it; a session that is still listening ends, so nothing listens out of sight.
+    onUserClose: () => void sessionsManager.stopIfActive(),
     url: devServerUrl ?? `${APP_ORIGIN}/`,
     emit,
     onCreated: (window) => capture.attach(window),
@@ -253,6 +291,11 @@ void app.whenReady().then(() => {
     },
   });
   const manager = windows;
+  /** After all history was deleted, a finished session is no longer "the last one". */
+  const forgetSession = () => {
+    const current = sessionsManager.runtime().session;
+    if (current) sessionsManager.sessionDeleted(current.id);
+  };
   startLoginItem({
     settings,
     api: app,
@@ -283,7 +326,10 @@ void app.whenReady().then(() => {
       ),
       ...createSettingsHandlers(settings),
       ...createWindowHandlers({
-        hide: () => manager.hide(),
+        hide: () => {
+          manager.hide();
+          void sessionsManager.stopIfActive();
+        },
         minimise: () => manager.minimise(),
         isClickThrough: () => manager.isClickThrough(),
         setExpanded: (expanded) => manager.setExpanded(expanded),
@@ -301,10 +347,14 @@ void app.whenReady().then(() => {
           ...history,
           clear: () => {
             chat.abandonAll();
-            return history.clear().then((state) => {
-              emit('conversations:changed', undefined);
-              return state;
-            });
+            return sessionsManager
+              .stopIfActive()
+              .then(() => history.clear())
+              .then((state) => {
+                forgetSession();
+                emit('conversations:changed', undefined);
+                return state;
+              });
           },
         },
         (state) => {
@@ -314,6 +364,27 @@ void app.whenReady().then(() => {
       ),
       ...createAudioHandlers(audio),
       ...createTranscriptionHandlers(transcription),
+      ...createSessionHandlers({
+        repo: sessions,
+        manager: sessionsManager,
+        ensureReady: () => void history.cipher(),
+        chooseFile: async (defaultName, format) => {
+          const options = {
+            title: 'Export transcript',
+            defaultPath: defaultName,
+            filters:
+              format === 'markdown'
+                ? [{ name: 'Markdown', extensions: ['md'] }]
+                : [{ name: 'JSON', extensions: ['json'] }],
+          };
+          const window = manager.getWindow();
+          const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+          return result.canceled || !result.filePath ? null : result.filePath;
+        },
+        writeFile: writeTextFileAtomic,
+        onChanged: () => emit('conversations:changed', undefined),
+        now: () => new Date(),
+      }),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
       ...createConversationHandlers({
@@ -338,6 +409,7 @@ void app.whenReady().then(() => {
         now: () => new Date(),
       }),
       'app:clearAllData': async () => {
+        await sessionsManager.stopIfActive();
         await transcription.stop();
         await clearAllData({
           chat,
@@ -371,6 +443,7 @@ void app.whenReady().then(() => {
             if (state) emit('history:changed', state);
             emit('credentials:changed', await providerKeys.status());
             emit('settings:changed', settings.get());
+            forgetSession();
             emit('conversations:changed', undefined);
           },
         });
@@ -400,15 +473,28 @@ void app.whenReady().then(() => {
   tray = createTray({ Tray, Menu, icon: nativeImage.createFromPath(assetFile(TRAY_ICON)) }, trayActions);
   installTestHooks(
     { isPackaged: app.isPackaged, env: process.env },
-    { shortcutActions: shortcutActions, trayMenu: () => buildTrayMenuTemplate(trayActions) },
+    {
+      shortcutActions: shortcutActions,
+      trayMenu: () => buildTrayMenuTemplate(trayActions),
+      trayTooltip: () => tray?.getTooltip() ?? '',
+    },
   );
   if (showWhenReady) manager.show();
   app.on('will-quit', () => shortcuts.stop());
 });
 
 // Replies still running are saved as `stopped` before the database closes; nothing is written after this.
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   windows?.markQuitting();
+  // A listening session is stopped and saved first; the quit then starts again and goes through.
+  if (!quitSettled && sessionManager?.isActive()) {
+    event.preventDefault();
+    void sessionManager.stopIfActive().finally(() => {
+      quitSettled = true;
+      app.quit();
+    });
+    return;
+  }
   captureWindow?.destroy();
   chatService?.shutdown();
   void transcriptionService?.stop();
@@ -427,6 +513,7 @@ app.on('will-quit', () => {
   chatService = null;
   captureWindow = null;
   transcriptionService = null;
+  sessionManager = null;
 });
 
 // Closing the window only hides it; the tray keeps the app alive. Quit is in the tray menu.

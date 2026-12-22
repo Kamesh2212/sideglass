@@ -166,6 +166,9 @@ describe('emitter', () => {
       'audio:status',
       'transcription:segment',
       'transcription:status',
+      'sessions:state',
+      'sessions:segment',
+      'sessions:partial',
     ]);
   });
 });

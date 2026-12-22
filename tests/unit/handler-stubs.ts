@@ -1,4 +1,5 @@
 import type { Handlers } from '../../src/shared/ipc';
+import { IDLE_RUNTIME } from '../../src/shared/sessions';
 import { SHORTCUT_NAMES, type ShortcutName } from '../../src/shared/shortcut';
 
 const captureStatus = { requested: false, active: false, support: 'excluded', lastSelfTest: null } as const;
@@ -56,6 +57,16 @@ export const otherHandlerStubs: Pick<
   | 'transcription:start'
   | 'transcription:stop'
   | 'transcription:status'
+  | 'sessions:start'
+  | 'sessions:pause'
+  | 'sessions:resume'
+  | 'sessions:stop'
+  | 'sessions:active'
+  | 'sessions:list'
+  | 'sessions:get'
+  | 'sessions:rename'
+  | 'sessions:delete'
+  | 'sessions:export'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -100,6 +111,20 @@ export const otherHandlerStubs: Pick<
   'transcription:start': () => transcriptionStatus,
   'transcription:stop': () => transcriptionStatus,
   'transcription:status': () => transcriptionStatus,
+  'sessions:start': () => IDLE_RUNTIME,
+  'sessions:pause': () => IDLE_RUNTIME,
+  'sessions:resume': () => IDLE_RUNTIME,
+  'sessions:stop': () => IDLE_RUNTIME,
+  'sessions:active': () => IDLE_RUNTIME,
+  'sessions:list': () => [],
+  'sessions:get': () => {
+    throw new Error('not used in this test');
+  },
+  'sessions:rename': () => {
+    throw new Error('not used in this test');
+  },
+  'sessions:delete': () => null,
+  'sessions:export': () => ({ saved: false, path: null }),
   'models:list': ({ provider }) => ({
     provider,
     models: [],

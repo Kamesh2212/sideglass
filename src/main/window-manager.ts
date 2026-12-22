@@ -30,6 +30,8 @@ export interface WindowManagerOptions {
   onCreated: (window: BrowserWindow) => void;
   /** Called when the window is hidden, loses focus or reloads (the shortcut manager re-registers then). */
   onLoseFocus: () => void;
+  /** Called when the user closes the window (its X button): it hides, and a listening session must end. */
+  onUserClose?: () => void;
   /** Called after click-through was switched on or off (the page and the tray show it). */
   onClickThroughChange: (on: boolean) => void;
   /** Called after the window became a bar (true) or full size (false). */
@@ -216,6 +218,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
         if (quitting) return;
         event.preventDefault();
         hide();
+        options.onUserClose?.();
       });
       // Windows shutdown: never block it by hiding instead of closing.
       created.on('query-session-end', () => {

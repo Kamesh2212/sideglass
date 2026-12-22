@@ -98,6 +98,21 @@ const api: SideglassApi = {
     onSegment: (listener) => subscribe('transcription:segment', listener),
     onStatus: (listener) => subscribe('transcription:status', listener),
   },
+  sessions: {
+    start: () => invoke('sessions:start', undefined),
+    pause: () => invoke('sessions:pause', undefined),
+    resume: () => invoke('sessions:resume', undefined),
+    stop: () => invoke('sessions:stop', undefined),
+    active: () => invoke('sessions:active', undefined),
+    list: () => invoke('sessions:list', undefined),
+    get: (id) => invoke('sessions:get', { id }),
+    rename: (id, title) => invoke('sessions:rename', { id, title }),
+    delete: (id) => invoke('sessions:delete', { id }),
+    export: (id, format) => invoke('sessions:export', { id, format }),
+    onState: (listener) => subscribe('sessions:state', listener),
+    onSegment: (listener) => subscribe('sessions:segment', listener),
+    onPartial: (listener) => subscribe('sessions:partial', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);
