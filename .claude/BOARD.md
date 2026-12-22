@@ -17,7 +17,7 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-- 16: session local_fbbb29c1-1f6d-4a0c-b681-a583ab4c151e (dev-16), Sonnet high (prompt safety, streaming service). Brief `.claude/briefs/16.md`.
+- 16b: session local_aaa6d081-5e90-4034-a405-ee53f9dfd5e6 (dev-16b), branch from `claude/issue-16-fd4671` (steps 1-3 by dev-16, stopped at call limit). Does UI + e2e per `.claude/briefs/16-handover.md`. Sonnet medium. Merge the 16b branch (contains 16).
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
