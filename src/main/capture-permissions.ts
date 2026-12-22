@@ -1,6 +1,8 @@
 /**
  * Who may use the microphone and system audio. Only the hidden capture window's web contents, and only while main
- * has a capture start pending. Everything else is denied (see `security.ts`).
+ * has a capture start pending. The one other thing allowed is writing plain text to the clipboard (the Copy buttons),
+ * for every window but the capture window; reading the clipboard stays denied. Everything else is denied
+ * (see `security.ts`).
  */
 export interface CapturePermissionState {
   contentsId(): number | null;
@@ -29,6 +31,8 @@ export function createCapturePermissions(): CapturePermissionState {
       if (pending > 0) pending--;
     },
     allows(webContentsId, permission, mediaTypes) {
+      // Copy buttons: a page may put text on the clipboard (Chromium still asks for a user gesture), never read it.
+      if (permission === 'clipboard-sanitized-write') return webContentsId !== null && webContentsId !== id;
       if (id === null || webContentsId === null || webContentsId !== id || pending === 0) return false;
       if (permission === 'display-capture') return true;
       // Microphone only: a request that also asks for the camera is refused.

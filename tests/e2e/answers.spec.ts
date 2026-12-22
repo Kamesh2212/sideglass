@@ -123,7 +123,7 @@ test('AC3: with auto-answer on, a detected question streams an answer into its c
   await expect(page.getByTestId('listening-state')).toHaveText('Listening');
   const stored = await answers(id);
   expect(stored).toHaveLength(1);
-  expect(stored[0]).toMatchObject({ kind: 'answer', status: 'complete', content: ANSWER, promptVersion: 'answer@1' });
+  expect(stored[0]).toMatchObject({ kind: 'answer', status: 'complete', content: ANSWER, promptVersion: 'answer@2' });
   const events = (await page.evaluate((x) => window.sideglass.detection.list(x), id)) as {
     value: { status: string }[];
   };
@@ -196,11 +196,11 @@ test('AC5: shorter, longer, regenerate and follow-up make linked answers of the 
 
   const stored = await answers(id);
   expect(stored.map((r) => [r.kind, r.promptVersion])).toEqual([
-    ['answer', 'answer@1'],
-    ['shorter', 'shorter@1'],
-    ['longer', 'longer@1'],
-    ['regenerate', 'answer@1'],
-    ['followup', 'followup@1'],
+    ['answer', 'answer@2'],
+    ['shorter', 'shorter@2'],
+    ['longer', 'longer@2'],
+    ['regenerate', 'answer@2'],
+    ['followup', 'followup@2'],
   ]);
   expect(stored.map((r) => r.parentId)).toEqual([null, stored[0]!.id, stored[1]!.id, stored[2]!.id, stored[3]!.id]);
   expect(new Set(stored.map((r) => r.eventId)).size).toBe(1);
