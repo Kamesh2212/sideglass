@@ -53,6 +53,7 @@ import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
 import { createDiagnosticsHandlers } from './ipc/diagnostics-handlers';
 import { collectDiagnostics } from './diagnostics';
+import { collectUsage } from '../services/metrics/usage';
 import { createThemeHandlers } from './ipc/theme-handlers';
 import { createThemeService } from './theme-service';
 import { createSearchHandlers } from './ipc/search-handlers';
@@ -626,6 +627,7 @@ void app.whenReady().then(() => {
             transcription: () => transcription.status(),
             capture: () => capture.getStatus(),
             log: () => readRecentLog(path.join(app.getPath('userData'), 'logs', 'sideglass.log')),
+            usage: () => collectUsage(database!, Date.now()),
             now: Date.now,
           }),
         writeClipboard: (text) => clipboard.writeText(text),
@@ -820,6 +822,40 @@ void app.whenReady().then(() => {
             });
           }
           sessions.sessions.setStatus(made.id, 'completed', Date.now());
+        }
+        const DAY = 24 * 60 * 60 * 1000;
+        if ((spec.usage ?? []).length > 0) {
+          const made = conversations.conversations.create({ title: 'Usage fixture', ...none });
+          for (const u of spec.usage ?? []) {
+            const row = conversations.messages.append(made.id, {
+              role: 'assistant',
+              text: 'ok',
+              status: 'complete',
+              provider: u.provider,
+              model: u.model,
+            });
+            database!
+              .prepare(
+                'UPDATE messages SET first_token_ms = ?, total_ms = ?, input_tokens = ?, output_tokens = ?, created_at = ? WHERE id = ?',
+              )
+              .run(
+                u.firstTokenMs,
+                u.firstTokenMs * 3,
+                u.inputTokens,
+                u.outputTokens,
+                Date.now() - u.daysAgo * DAY,
+                row.id,
+              );
+          }
+        }
+        for (const u of spec.usageSessions ?? []) {
+          const made = sessions.sessions.create({ title: 'Usage session', modeId: null, ...none });
+          const started = Date.now() - u.daysAgo * DAY;
+          database!
+            .prepare(
+              "UPDATE sessions SET status = 'completed', started_at = ?, ended_at = ?, transcription_p95_ms = ?, transcription_p50_ms = ?, transcription_samples = 10 WHERE id = ?",
+            )
+            .run(started, started + u.minutes * 60_000, u.p95Ms, Math.round(u.p95Ms / 2), made.id);
         }
         emit('conversations:changed', undefined);
       },

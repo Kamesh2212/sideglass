@@ -31,6 +31,8 @@ export interface SessionRepository {
     rename(id: string, title: string): Session;
     /** `endedAt` is set only for the end states (`completed`, `error`). */
     setStatus(id: string, status: SessionStatus, endedAt?: number): Session;
+    /** Issue 22: how long finals took to arrive after the speech ended (ms), written when the session stops. */
+    setLatency(id: string, latency: { p50: number; p95: number; count: number }): void;
     /** Deletes the session and, by cascade, its segments. */
     delete(id: string): void;
   };
@@ -245,6 +247,15 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
           id,
         );
         return sessionFrom(sessionRow(id));
+      });
+    },
+
+    setLatency(id, latency) {
+      transaction(() => {
+        sessionRow(id);
+        db.prepare(
+          'UPDATE sessions SET transcription_p50_ms = ?, transcription_p95_ms = ?, transcription_samples = ? WHERE id = ?',
+        ).run(Math.round(latency.p50), Math.round(latency.p95), Math.round(latency.count), id);
       });
     },
 

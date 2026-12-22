@@ -23,6 +23,8 @@ export interface ProviderSegment {
   endMs?: number;
   /** Only when the provider returned a label. Never invented. */
   speaker?: string;
+  /** When the provider said the speech stopped (epoch ms, our clock), so the service can time the final's arrival. */
+  speechEndedAt?: number;
 }
 
 export interface ProviderConfig {

@@ -74,7 +74,7 @@ describe('model cache repository (AC4)', () => {
     old.close();
 
     const upgraded = openDatabase(path.join(dir, 'old.db'));
-    expect((upgraded.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(10);
+    expect((upgraded.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(11);
     expect(upgraded.prepare("SELECT value FROM settings WHERE key = 'alwaysOnTop'").get()).toEqual({ value: 'false' });
     const repo = createModelCacheRepository(upgraded);
     repo.set('openai', { models, fetchedAt: 9 });

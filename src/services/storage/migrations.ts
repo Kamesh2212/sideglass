@@ -271,4 +271,19 @@ export const MIGRATIONS: readonly Migration[] = [
       db.exec('ALTER TABLE messages ADD COLUMN knowledge_refs TEXT');
     },
   },
+  {
+    version: 11,
+    name: 'metrics',
+    up(db) {
+      // Numbers only (issue 22). Chat replies get the same timing and token columns as live answers.
+      db.exec('ALTER TABLE messages ADD COLUMN first_token_ms INTEGER');
+      db.exec('ALTER TABLE messages ADD COLUMN total_ms INTEGER');
+      db.exec('ALTER TABLE messages ADD COLUMN input_tokens INTEGER');
+      db.exec('ALTER TABLE messages ADD COLUMN output_tokens INTEGER');
+      // How long a final transcript segment took to arrive after the speech ended, kept when the session stops.
+      db.exec('ALTER TABLE sessions ADD COLUMN transcription_p50_ms INTEGER');
+      db.exec('ALTER TABLE sessions ADD COLUMN transcription_p95_ms INTEGER');
+      db.exec('ALTER TABLE sessions ADD COLUMN transcription_samples INTEGER');
+    },
+  },
 ];

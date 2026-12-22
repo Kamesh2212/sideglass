@@ -128,6 +128,22 @@ describe('TranscriptionService', () => {
     expect(t.segments.every((s) => s.sessionId === 's1')).toBe(true);
   });
 
+  it('times each final from the end of speech to its arrival, p50 and p95, and starts over with a new session (issue 22)', async () => {
+    const t = setup();
+    expect(t.service.latency()).toBeNull();
+    await t.service.start('s1');
+    t.push('microphone', 0);
+    const mic = t.providers.get('microphone')!;
+    for (let i = 1; i <= 20; i++) {
+      t.advance(1000);
+      mic.say({ id: `u${i}`, text: 'x', isFinal: true, speechEndedAt: 10_000 + 1000 * i - i * 10 });
+    }
+    mic.say({ id: 'none', text: 'no timing', isFinal: true }); // a provider that gave no end time adds nothing
+    expect(t.service.latency()).toEqual({ count: 20, p50: 100, p95: 190 });
+    await t.service.start('s2');
+    expect(t.service.latency()).toBeNull();
+  });
+
   it('delivers a final once and ignores a partial that arrives after it', async () => {
     const t = setup();
     await t.service.start('s1');

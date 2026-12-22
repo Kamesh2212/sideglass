@@ -29,7 +29,7 @@ const M3 = m(3, 'CREATE TABLE c (id INTEGER)');
 describe('openDatabase: migrations (AC1)', () => {
   it('creates a fresh file at the newest version with the real tables', () => {
     const db = openDatabase(file);
-    expect(version(db)).toBe(10);
+    expect(version(db)).toBe(11);
     expect(tables(db)).toEqual(
       expect.arrayContaining(['settings', 'model_cache', 'conversations', 'messages', 'crypto_check', 'ai_responses']),
     );

@@ -32,6 +32,7 @@ describe('transcription IPC', () => {
       start: async (id) => void calls.push(`start:${id}`),
       stop: async () => void calls.push('stop'),
       status: () => status,
+      latency: () => null,
     };
     const handlers = createTranscriptionHandlers(service);
     expect(await handlers['transcription:start']({ sessionId: 's-1' })).toEqual(status);

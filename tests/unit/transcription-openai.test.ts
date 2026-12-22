@@ -146,6 +146,19 @@ describe('OpenAI realtime adapter', () => {
     ]);
   });
 
+  it('passes on when the speech stopped, once, for the final of that item only (issue 22)', async () => {
+    const { provider, segments } = make();
+    await provider.connect({ source: 'microphone' });
+    await until(() => server.connections.length === 1);
+    const before = Date.now();
+    server.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'a', audio_end_ms: 900 });
+    server.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'a', transcript: 'x' });
+    server.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'b', transcript: 'y' });
+    await until(() => segments.length === 2);
+    expect(segments[0]!.speechEndedAt).toBeGreaterThanOrEqual(before);
+    expect(segments[1]).toEqual({ id: 'b', text: 'y', isFinal: true });
+  });
+
   it('reports a failed transcription as an empty final so the partial is cleared', async () => {
     const { provider, segments } = make();
     await provider.connect({ source: 'microphone' });

@@ -71,7 +71,7 @@ interface Call {
   request: AIRequest;
   signal: AbortSignal;
   text(delta: string): void;
-  done(stopReason?: AIStopReason): void;
+  done(stopReason?: AIStopReason, usage?: { inputTokens: number; outputTokens: number }): void;
   fail(error: unknown): void;
   /** Ends the stream without `done`. */
   end(): void;
@@ -93,7 +93,7 @@ function createFakeProvider(id: ProviderId) {
         request,
         signal,
         text: (delta) => push({ type: 'text', delta }),
-        done: (stopReason = 'end') => push({ type: 'done', stopReason }),
+        done: (stopReason = 'end', usage) => push({ type: 'done', stopReason, ...(usage ? { usage } : {}) }),
         fail: (error) => push({ type: 'throw', error }),
         end: () => push({ type: 'end' }),
       });
@@ -245,6 +245,30 @@ describe('send', () => {
       errorCode: null,
     });
     expect(events.at(-1)!.type).toBe('finished');
+  });
+
+  it('stores first-token ms, total ms and the provider token counts (issue 22)', async () => {
+    const r = send('time me');
+    await started();
+    clock.advance(120);
+    anthropic.calls[0]!.text('Hi');
+    await flushPromises();
+    clock.advance(380);
+    anthropic.calls[0]!.done('end', { inputTokens: 21, outputTokens: 7 });
+    await flushPromises();
+    const row = rawRow(r.assistantMessage.id);
+    expect(row).toMatchObject({ first_token_ms: 120, total_ms: 500, input_tokens: 21, output_tokens: 7 });
+  });
+
+  it('a stopped or failed reply keeps its timing and leaves unknown tokens empty', async () => {
+    const r = send('fail me');
+    await started();
+    anthropic.calls[0]!.fail(new AppFailure('network', 'down'));
+    await flushPromises();
+    const row = rawRow(r.assistantMessage.id);
+    expect(row.first_token_ms).toBeNull();
+    expect(row.input_tokens).toBeNull();
+    expect(typeof row.total_ms).toBe('number');
   });
 
   it('batches deltas to one event per 33 ms and the offsets join to the full text', async () => {

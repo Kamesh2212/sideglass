@@ -304,6 +304,17 @@ export function createConversationRepository(options: ConversationRepositoryOpti
           sets.push('stop_reason = ?');
           values.push(patch.stopReason);
         }
+        const numbers = [
+          ['first_token_ms', patch.firstTokenMs],
+          ['total_ms', patch.totalMs],
+          ['input_tokens', patch.inputTokens],
+          ['output_tokens', patch.outputTokens],
+        ] as const;
+        for (const [column, value] of numbers) {
+          if (value === undefined) continue;
+          sets.push(`${column} = ?`);
+          values.push(value);
+        }
         if (sets.length > 0) {
           db.prepare(`UPDATE messages SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
           db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').run(now(), row.conversation_id);

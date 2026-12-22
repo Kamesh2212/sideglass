@@ -122,6 +122,7 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
   const errorListeners = new Set<(error: TranscriptionError) => void>();
   const text = new Map<string, string>();
   const speakers = new Map<string, string>();
+  const stoppedAt = new Map<string, number>();
   const pending: AudioFrame[] = [];
   let resampler = new Resampler16to24();
   let socket: RealtimeSocket | null = null;
@@ -199,13 +200,28 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
         const transcript = asString(event.transcript);
         if (!id || transcript === null) return;
         const speaker = speakers.get(id);
+        const ended = stoppedAt.get(id);
         text.delete(id);
         speakers.delete(id);
-        emitSegment({ id, text: transcript, isFinal: true, ...(speaker ? { speaker } : {}) });
+        stoppedAt.delete(id);
+        emitSegment({
+          id,
+          text: transcript,
+          isFinal: true,
+          ...(speaker ? { speaker } : {}),
+          ...(ended !== undefined ? { speechEndedAt: ended } : {}),
+        });
+        return;
+      }
+      case 'input_audio_buffer.speech_stopped': {
+        if (!id) return;
+        if (stoppedAt.size > 200) stoppedAt.clear(); // Bounded: an item whose final never came.
+        stoppedAt.set(id, Date.now());
         return;
       }
       case 'conversation.item.input_audio_transcription.failed': {
         if (!id) return;
+        stoppedAt.delete(id);
         text.delete(id);
         speakers.delete(id);
         emitSegment({ id, text: '', isFinal: true }); // The service clears the partial and emits nothing final.

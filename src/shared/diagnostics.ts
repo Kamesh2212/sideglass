@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UsageReportSchema, type UsageWindow } from './usage';
 
 const SourceSchema = z.strictObject({ state: z.string().max(40), error: z.string().max(80).nullable() });
 
@@ -22,6 +23,8 @@ export const DiagnosticsReportSchema = z.strictObject({
   audio: z.strictObject({ microphone: SourceSchema, system: SourceSchema }),
   transcription: z.strictObject({ active: z.boolean(), microphone: SourceSchema, system: SourceSchema }),
   capture: z.strictObject({ requested: z.boolean(), active: z.boolean() }),
+  /** Issue 22: requests, tokens and latency of the last 7 and 30 days. Numbers and model ids only. */
+  usage: UsageReportSchema,
   /** The last lines of the log, newest last. Codes only. */
   log: z.array(z.string().max(300)).max(50),
 });
@@ -31,6 +34,17 @@ export const DiagnosticsCopyResultSchema = z.strictObject({ text: z.string() });
 
 const when = (at: number | null) => (at === null ? 'never' : new Date(at).toISOString());
 const source = (s: { state: string; error: string | null }) => (s.error ? `${s.state} (${s.error})` : s.state);
+
+function usageLines(label: string, w: UsageWindow): string[] {
+  const lines = [
+    `Usage, ${label}: ${w.sessions.count} sessions, ${w.sessions.minutes} min, transcription p95 ${w.sessions.transcriptionP95Ms ?? 'n/a'} ms`,
+  ];
+  for (const m of w.models)
+    lines.push(
+      `  ${m.provider} ${m.model}: ${m.requests} requests, ${m.inputTokens} input tokens, ${m.outputTokens} output tokens, median first token ${m.medianFirstTokenMs ?? 'n/a'} ms`,
+    );
+  return lines;
+}
 
 /** The plain text form, as copied. */
 export function formatDiagnostics(r: DiagnosticsReport): string {
@@ -48,6 +62,8 @@ export function formatDiagnostics(r: DiagnosticsReport): string {
     `Audio system: ${source(r.audio.system)}`,
     `Transcription: ${r.transcription.active ? 'active' : 'idle'}; microphone ${source(r.transcription.microphone)}; system ${source(r.transcription.system)}`,
     `Capture protection: requested ${r.capture.requested ? 'yes' : 'no'}, active ${r.capture.active ? 'yes' : 'no'}`,
+    ...usageLines('last 7 days', r.usage.last7),
+    ...usageLines('last 30 days', r.usage.last30),
     `Log (last ${r.log.length} lines):`,
     ...(r.log.length > 0 ? r.log : ['(empty)']),
   ];

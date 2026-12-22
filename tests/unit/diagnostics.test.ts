@@ -9,6 +9,12 @@ import { DiagnosticsReportSchema, formatDiagnostics } from '../../src/shared/dia
 const idle = { state: 'idle', error: null, droppedFrames: 0, framesReceived: 0 } as const;
 const stream = { state: 'idle', error: null, droppedFrames: 0 } as const;
 
+const emptyWindow = (days: number) => ({
+  days,
+  models: [],
+  sessions: { count: 0, minutes: 0, transcriptionP95Ms: null },
+});
+
 function sources(over: Partial<DiagnosticsSources> = {}): DiagnosticsSources {
   return {
     app: { version: '1.2.3', electron: '40.0.0', windowsBuild: 26300 },
@@ -29,6 +35,7 @@ function sources(over: Partial<DiagnosticsSources> = {}): DiagnosticsSources {
       lastSelfTest: null,
     }),
     log: () => [],
+    usage: () => ({ last7: emptyWindow(7), last30: emptyWindow(30) }),
     now: () => 1_700_000_100_000,
     ...over,
   };

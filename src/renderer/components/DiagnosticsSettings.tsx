@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { DiagnosticsReport } from '../../shared/diagnostics';
+import type { UsageWindow } from '../../shared/usage';
 import { secondaryButton } from './chat/styles';
 
 const when = (at: number | null) => (at === null ? 'never' : new Date(at).toLocaleString());
@@ -12,6 +13,48 @@ function Row({ label, value, id }: { label: string; value: string; id: string })
       <dd data-testid={`diag-${id}`} className="min-w-0 break-words">
         {value}
       </dd>
+    </div>
+  );
+}
+
+const num = (n: number) => n.toLocaleString('en-US');
+
+function UsageTable({ id, label, w }: { id: string; label: string; w: UsageWindow }) {
+  return (
+    <div data-testid={`usage-${id}`} className="space-y-1">
+      <h3 className="text-xs font-semibold">{label}</h3>
+      <p data-testid={`usage-${id}-sessions`} className="text-xs">
+        Sessions: {w.sessions.count}, {w.sessions.minutes} min, transcription p95{' '}
+        {w.sessions.transcriptionP95Ms === null ? 'n/a' : `${w.sessions.transcriptionP95Ms} ms`}
+      </p>
+      {w.models.length === 0 ? (
+        <p className="text-xs text-neutral-700 dark:text-neutral-300">No replies yet.</p>
+      ) : (
+        <table className="w-full text-left text-[11px]">
+          <thead>
+            <tr>
+              <th className="pr-2 font-medium">Model</th>
+              <th className="pr-2 font-medium">Requests</th>
+              <th className="pr-2 font-medium">Input tokens</th>
+              <th className="pr-2 font-medium">Output tokens</th>
+              <th className="font-medium">Median first token</th>
+            </tr>
+          </thead>
+          <tbody>
+            {w.models.map((m) => (
+              <tr key={`${m.provider}/${m.model}`} data-testid={`usage-${id}-row`}>
+                <td className="pr-2">
+                  {m.provider} {m.model}
+                </td>
+                <td className="pr-2">{num(m.requests)}</td>
+                <td className="pr-2">{num(m.inputTokens)}</td>
+                <td className="pr-2">{num(m.outputTokens)}</td>
+                <td>{m.medianFirstTokenMs === null ? 'n/a' : `${m.medianFirstTokenMs} ms`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -96,6 +139,8 @@ export function DiagnosticsSettings() {
               value={`requested ${report.capture.requested ? 'yes' : 'no'}, active ${report.capture.active ? 'yes' : 'no'}`}
             />
           </dl>
+          <UsageTable id="7" label="Usage, last 7 days (tokens only)" w={report.usage.last7} />
+          <UsageTable id="30" label="Usage, last 30 days (tokens only)" w={report.usage.last30} />
           <h3 className="text-xs font-semibold">Recent log (codes only)</h3>
           <pre
             data-testid="diag-log"
