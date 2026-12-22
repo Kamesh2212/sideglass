@@ -170,6 +170,8 @@ describe('emitter', () => {
       'sessions:state',
       'sessions:segment',
       'sessions:partial',
+      'notes:state',
+      'notes:updated',
       'detection:event',
       'answers:started',
       'answers:delta',

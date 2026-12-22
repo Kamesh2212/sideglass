@@ -325,6 +325,7 @@ export function createSessionRepository(options: SessionRepositoryOptions): Sess
       ),
     deleteAll: () =>
       transaction(() => {
+        db.exec('DELETE FROM session_notes');
         db.exec('DELETE FROM transcript_segments');
         db.exec('DELETE FROM sessions');
       }),

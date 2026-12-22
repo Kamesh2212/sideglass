@@ -27,6 +27,10 @@ import { createAudioHandlers } from './ipc/audio-handlers';
 import { createTranscriptionHandlers } from './ipc/transcription-handlers';
 import { createDetectionHandlers } from './ipc/detection-handlers';
 import { createAnswerHandlers } from './ipc/answers-handlers';
+import { DEFAULT_MODELS } from '../shared/ai';
+import { AppFailure } from '../shared/errors';
+import { createNotesHandlers } from './ipc/notes-handlers';
+import { createNotesService, type NotesService } from '../services/notes/notes-service';
 import { createModeHandlers } from './ipc/modes-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
 import { createMicTestHandlers } from './ipc/mic-test-handlers';
@@ -120,6 +124,7 @@ let transcriptionService: TranscriptionService | null = null;
 let sessionManager: SessionManager | null = null;
 let detectionService: DetectionService | null = null;
 let answerService: AnswerService | null = null;
+let notesService: NotesService | null = null;
 /** Set once a listening session has been stopped on quit, so the next quit goes through. */
 let quitSettled = false;
 let tray: TrayHandle | null = null;
@@ -206,6 +211,7 @@ void app.whenReady().then(() => {
     detection,
     answers: answerRepo,
     modes: modeRepo,
+    notes: notesRepo,
     aiProviders,
     classifier,
     models: modelCatalog,
@@ -351,6 +357,18 @@ void app.whenReady().then(() => {
     onEventChanged: (event) => emit('detection:event', event),
   });
   answerService = answersService;
+  // Meeting notes (issue 19): the same provider and model as the chat; never an automatic switch. Codes only in the log.
+  const notes = createNotesService({
+    repo: notesRepo,
+    segments: (sessionId) => sessions.segments.list(sessionId),
+    providers: aiProviders,
+    target: () => settings.get().chatTarget ?? { provider: 'openai', model: DEFAULT_MODELS.openai },
+    mode: () => modeRepo.resolve(settings.get().selectedModeId),
+    emitState: (state) => emit('notes:state', state),
+    emitUpdated: (record) => emit('notes:updated', record),
+    onFailure: (provider, code) => log.warn('notes', code, { provider }),
+  });
+  notesService = notes;
   detectionService = createDetectionService({
     repo: detection,
     classifier,
@@ -497,6 +515,7 @@ void app.whenReady().then(() => {
           clear: () => {
             chat.abandonAll();
             answersService.abandonAll();
+            notes.abandonAll();
             return sessionsManager
               .stopIfActive()
               .then(() => history.clear())
@@ -517,6 +536,18 @@ void app.whenReady().then(() => {
       ...createTranscriptionHandlers(transcription),
       ...createSessionHandlers({
         repo: sessions,
+        notes: (sessionId) => notesRepo.get(sessionId),
+        onDeleting: (sessionId) => notes.abandon(sessionId),
+        onStopped: (runtime) => {
+          const id = runtime.session?.id;
+          if (!id || !settings.get().summarizeOnStop) return;
+          try {
+            notes.generate(id);
+          } catch (failure) {
+            // Nothing to summarise, or the history is locked: the Summarize button says why when the user asks.
+            log.warn('notes', failure instanceof AppFailure ? failure.error.code : 'internal');
+          }
+        },
         manager: sessionsManager,
         beforeStart: () => micTest.stop(),
         ensureReady: () => void history.cipher(),
@@ -542,6 +573,7 @@ void app.whenReady().then(() => {
         ensureReady: () => void history.cipher(),
         model: () => detectionModel(true),
       }),
+      ...createNotesHandlers({ service: notes, ensureReady: () => void history.cipher() }),
       ...createAnswerHandlers({ service: answersService, ensureReady: () => void history.cipher() }),
       ...createModeHandlers({
         repo: modeRepo,
@@ -581,6 +613,7 @@ void app.whenReady().then(() => {
             abandonAll: () => {
               chat.abandonAll();
               answersService.abandonAll();
+              notes.abandonAll();
               screenService.clear();
             },
           },
@@ -674,6 +707,7 @@ app.on('before-quit', (event) => {
   captureWindow?.destroy();
   chatService?.shutdown();
   answerService?.shutdown();
+  notesService?.abandonAll();
   void transcriptionService?.stop();
 });
 
@@ -689,6 +723,7 @@ app.on('will-quit', () => {
   database = null;
   chatService = null;
   answerService = null;
+  notesService = null;
   captureWindow = null;
   transcriptionService = null;
   sessionManager = null;

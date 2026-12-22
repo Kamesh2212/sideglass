@@ -13,6 +13,7 @@ import { createCredentialStore } from '../services/credentials/credential-store'
 import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
 import { createDetectionRepository, type DetectionRepository } from '../services/storage/detection-repository';
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
+import { createNotesRepository, type NotesRepository } from '../services/storage/notes-repository';
 import { createModeRepository, type ModeRepository } from '../services/storage/mode-repository';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createSessionRepository, type SessionRepository } from '../services/storage/session-repository';
@@ -45,6 +46,7 @@ export interface Services {
   detection: DetectionRepository;
   answers: AnswerRepository;
   modes: ModeRepository;
+  notes: NotesRepository;
   /** The stream and complete calls of both providers, on the same keys as the chat. */
   aiProviders: Record<ProviderId, AIProvider>;
   /** Stage B of question detection, on the same providers and keys as the chat. */
@@ -91,6 +93,7 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     newId: randomUUID,
   });
+  const notes = createNotesRepository({ db: database, cipher: () => history.cipher(), now: Date.now });
   const modes = createModeRepository({ db: database, now: Date.now, newId: randomUUID });
   try {
     answers.failInterrupted(); // a suggested answer left streaming by a crash or a power cut
@@ -140,6 +143,7 @@ export function createServices(options: ServicesOptions): Services {
     detection,
     answers,
     modes,
+    notes,
     aiProviders,
     classifier,
     models: catalog,

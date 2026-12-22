@@ -3,6 +3,8 @@ import type { ExportFormat } from '../../shared/conversations';
 import type { Handlers } from '../../shared/ipc';
 import { EXPORT_EXTENSION, safeFileName } from '../../services/chat/export';
 import { formatSessionExport } from '../../services/sessions/export';
+import type { NotesRecord } from '../../shared/notes';
+import type { SessionRuntime } from '../../shared/sessions';
 import type { SessionManager } from '../../services/sessions/session-manager';
 import type { SessionRepository } from '../../services/storage/session-repository';
 
@@ -28,6 +30,12 @@ export interface SessionHandlerDeps {
   writeFile: (path: string, text: string) => Promise<void>;
   /** Runs before a start: the microphone test releases the microphone. */
   beforeStart?: () => Promise<void>;
+  /** The saved notes of a session, for the export (issue 19). */
+  notes?: (sessionId: string) => NotesRecord | null;
+  /** The user stopped the session (not a quit, a delete or a clear). Must not throw or wait. */
+  onStopped?: (runtime: SessionRuntime) => void;
+  /** A session is about to be deleted: its notes job is abandoned. */
+  onDeleting?: (sessionId: string) => void;
   /** The list of past sessions changed (renamed or deleted). */
   onChanged: () => void;
   now: () => Date;
@@ -42,7 +50,15 @@ export function createSessionHandlers(deps: SessionHandlerDeps): Pick<Handlers, 
     },
     'sessions:pause': () => manager.pause(),
     'sessions:resume': () => manager.resume(),
-    'sessions:stop': () => manager.stop(),
+    'sessions:stop': async () => {
+      const stopped = await manager.stop();
+      try {
+        deps.onStopped?.(stopped);
+      } catch {
+        // Writing notes is a bonus; it never breaks stopping.
+      }
+      return stopped;
+    },
     'sessions:active': () => manager.runtime(),
     'sessions:list': () => {
       deps.ensureReady();
@@ -64,6 +80,7 @@ export function createSessionHandlers(deps: SessionHandlerDeps): Pick<Handlers, 
       repo.sessions.get(id); // not_found before anything is stopped
       // An active session is stopped first, so nothing is written into the session that is being deleted.
       if (manager.runtime().session?.id === id) await manager.stopIfActive();
+      deps.onDeleting?.(id);
       repo.sessions.delete(id);
       manager.sessionDeleted(id);
       deps.onChanged();
@@ -76,7 +93,10 @@ export function createSessionHandlers(deps: SessionHandlerDeps): Pick<Handlers, 
       const chosen = await deps.chooseFile(`${safeFileName(session.title)}.${EXPORT_EXTENSION[format]}`, format);
       if (chosen === null) return { saved: false, path: null };
       try {
-        await deps.writeFile(chosen, formatSessionExport(format, session, segments, deps.now()));
+        await deps.writeFile(
+          chosen,
+          formatSessionExport(format, session, segments, deps.now(), deps.notes?.(id) ?? null),
+        );
       } catch {
         throw new AppFailure('storage_failed', 'The file could not be saved. Check the folder and try again.', true);
       }
