@@ -45,3 +45,7 @@ Made by Claude while the user was away; the user can overrule any of them. Detai
 - 2026-12-20 - Chat split into engine (08) and interface (08b) - each stays small enough to review
 - 2026-12-22 - Export and clear-all-data run in main; export content never passes through the renderer; clear-all keeps the database file and the app running - simpler and safer
 - 2026-12-22 - Own logger `src/main/log.ts` with a field allow-list; never error messages or stacks - SDK errors can echo request content
+- 2026-12-22 - Milestone 3 builds the user's meeting-assistant SRS as issues 12-22, keeping its guardrails: capture only on user action, visible listening state, no proctoring bypass - user instruction in chat
+- 2026-12-22 - Audio through Electron's built-in capture (getUserMedia, getDisplayMedia loopback) in a hidden sandboxed window, no native helper - no .NET/C++ toolchain here; fewer moving parts
+- 2026-12-22 - OpenAI realtime transcription behind a provider-neutral adapter - user already has an OpenAI key; adapter allows replacement
+- 2026-12-22 - Vision models instead of a separate OCR engine; in-memory keyword search over decrypted data instead of SQLite FTS - keeps content encrypted at rest

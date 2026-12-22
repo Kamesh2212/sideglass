@@ -4,7 +4,7 @@ Owned by the architect. Update after every change of state.
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
 - Last merged: issue 11 (Squirrel installer, icons, start with Windows). 736 unit (2 skipped) and 75 e2e pass. **All V1 issues merged.** Nothing active.
-- Next: nothing queued. Remaining V1 work is the user's manual steps M1-M6 in `docs/acceptance-v1.md`. Post-V1 ideas (click-through, images, voice, themes, auto-update) have no issues yet.
+- Next: milestone 3, issues 12-22 in order. Overnight: on report-started turns use `Agent` with `isolation: worktree` (start_session refused there). Merge locally after review; do not push.
 - Known: login item uses the versioned `app-x.y.z` exe path (breaks on update; fix with auto-update). Installer unsigned (SmartScreen warns).
 - Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
 - Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
@@ -13,9 +13,21 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-(none)
+- 12: dev-12, Sonnet high (Hard: Electron permissions and audio). Brief `.claude/briefs/12.md`.
 
 ## Queue (top = next)
+Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
+12 Audio capture feasibility and service (active)
+13 Streaming transcription adapter
+14 Sessions, transcript storage and listening UI
+15 Question detection
+16 Context manager, prompt engine and live answers
+17 Modes and structured technical answers
+18 Screen context: user-approved screenshots
+19 Meeting summaries and follow-ups
+20 Knowledge base
+21 Search, themes and diagnostics
+22 Metrics, hardening and milestone 3 acceptance
 
 ## For the user
 - Manual steps M1-M6 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
