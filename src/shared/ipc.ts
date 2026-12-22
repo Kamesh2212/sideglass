@@ -61,6 +61,16 @@ import {
 } from './audio';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import {
+  ScreenCaptureRequestSchema,
+  ScreenDiscardRequestSchema,
+  ScreenImageSchema,
+  ScreenPhaseSchema,
+  ScreenSourceSchema,
+  type ScreenImage,
+  type ScreenPhase,
+  type ScreenSource,
+} from './screen';
+import {
   TranscriptionStartRequestSchema,
   TranscriptionStatusSchema,
   TranscriptSegmentSchema,
@@ -223,6 +233,15 @@ export const contract = {
   // Deleting the selected mode selects the default one.
   'modes:delete': { request: ModesIdRequestSchema, response: z.null() },
   'modes:duplicate': { request: ModesIdRequestSchema, response: ModeSchema },
+  // Screen context (issue 18). All of them fail with `screen_context_off` while the setting is off. Images stay in the
+  // main process; the page gets a preview and an id. `capture_failed` when a screen cannot be read.
+  'screen:listSources': { request: z.undefined(), response: z.array(ScreenSourceSchema) },
+  'screen:capture': { request: ScreenCaptureRequestSchema, response: ScreenImageSchema },
+  // The file dialog opens in main. Null when the user cancelled; `image_invalid` for a file that is not PNG or JPEG
+  // within 10 MB.
+  'screen:upload': { request: z.undefined(), response: ScreenImageSchema.nullable() },
+  // Forgets an image the user did not send. Always allowed.
+  'screen:discard': { request: ScreenDiscardRequestSchema, response: z.null() },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -262,6 +281,10 @@ export const events = {
   'answers:finished': AnswerFinishedEventSchema,
   // A mode was created, changed, deleted or duplicated, or all data was cleared. The page reloads the list.
   'modes:changed': z.undefined(),
+  // A capture is being taken (`capturing`) or is over (`idle`).
+  'screen:state': ScreenPhaseSchema,
+  // The shortcut took a capture of the screen under the window; the page opens the preview.
+  'screen:captured': ScreenImageSchema,
 } as const;
 
 export type Events = typeof events;
@@ -406,5 +429,13 @@ export interface SideglassApi {
     delete(id: string): Promise<Result<null>>;
     duplicate(id: string): Promise<Result<Mode>>;
     onChanged(listener: () => void): () => void;
+  };
+  screen: {
+    listSources(): Promise<Result<ScreenSource[]>>;
+    capture(sourceId: string): Promise<Result<ScreenImage>>;
+    upload(): Promise<Result<ScreenImage | null>>;
+    discard(imageId: string): Promise<Result<null>>;
+    onState(listener: (phase: ScreenPhase) => void): () => void;
+    onCaptured(listener: (image: ScreenImage) => void): () => void;
   };
 }

@@ -31,6 +31,11 @@ import { createModeHandlers } from './ipc/modes-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
 import { createMicTestHandlers } from './ipc/mic-test-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
+import { createScreenHandlers } from './ipc/screen-handlers';
+import { createElectronSources, createFilePicker, createNativeCodec } from './screen-electron';
+import { createImageStore } from '../services/screen/image-store';
+import { createScreenService } from '../services/screen/screen-service';
+import { randomUUID } from 'node:crypto';
 import { clearAllData } from './clear-data';
 import { createChatHandlers } from './ipc/chat-handlers';
 import { createConversationHandlers } from './ipc/conversation-handlers';
@@ -54,7 +59,7 @@ import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
 import { onSquirrelEvent } from './squirrel';
 import { HIDDEN_ARG, startLoginItem } from './login-item';
-import { installTestHooks } from './test-hooks';
+import { installTestHooks, type TestHooks } from './test-hooks';
 import { buildTrayMenuTemplate, createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
@@ -171,6 +176,28 @@ void app.whenReady().then(() => {
     createSettingsRepository(database, { now: Date.now, onInvalid: () => undefined }),
   );
   const emit = createEmitter(() => windows?.getWindow()?.webContents);
+  // Screen context (issue 18). Images live in this store only: never on disk, in the database or in the log.
+  const testScreen: NonNullable<TestHooks['screen']> | null =
+    !app.isPackaged && process.env.SIDEGLASS_TEST_HOOKS === '1'
+      ? { image: null, uploadFile: null, captureDelayMs: 0 }
+      : null;
+  const screenService = createScreenService({
+    enabled: () => settings.get().screenContext,
+    sources: createElectronSources({
+      getWindow: () => windows?.getWindow() ?? null,
+      hideForCapture: () => windows?.hideForCapture() ?? false,
+      restoreAfterCapture: () => windows?.restoreAfterCapture(),
+      testScreen: () => testScreen,
+    }),
+    codec: createNativeCodec(),
+    store: createImageStore({ now: Date.now, newId: randomUUID }),
+    pickFile: createFilePicker(
+      () => windows?.getWindow() ?? null,
+      () => testScreen,
+    ),
+    onPhase: (phase) => emit('screen:state', phase),
+    onFailure: (code) => log.warn('screen', code),
+  });
   const {
     providerKeys,
     history,
@@ -205,6 +232,17 @@ void app.whenReady().then(() => {
     moveRight: () => windows?.move('right'),
     scrollUp: () => emit('window:scroll', { direction: 'up' }),
     scrollDown: () => emit('window:scroll', { direction: 'down' }),
+    // Only on this key press, and only while the setting is on. The preview opens in the page; nothing is sent yet.
+    askScreen: () => {
+      if (!settings.get().screenContext) return;
+      void screenService
+        .captureUnderWindow()
+        .then((image) => {
+          windows?.show();
+          emit('screen:captured', image);
+        })
+        .catch(() => undefined);
+    },
   };
   const shortcuts = createShortcutManager({
     globalShortcut,
@@ -445,6 +483,7 @@ void app.whenReady().then(() => {
       }),
       ...createShortcutHandlers(shortcuts),
       ...createCaptureHandlers(capture),
+      ...createScreenHandlers(screenService),
       ...createCredentialHandlers(
         withHistoryRefresh(providerKeys, history, (state) => emit('history:changed', state)),
         (status) => emit('credentials:changed', status),
@@ -540,6 +579,7 @@ void app.whenReady().then(() => {
             abandonAll: () => {
               chat.abandonAll();
               answersService.abandonAll();
+              screenService.clear();
             },
           },
           history,
@@ -608,6 +648,7 @@ void app.whenReady().then(() => {
       shortcutActions: shortcutActions,
       trayMenu: () => buildTrayMenuTemplate(trayActions),
       trayTooltip: () => tray?.getTooltip() ?? '',
+      ...(testScreen ? { screen: testScreen } : {}),
     },
   );
   if (showWhenReady) manager.show();

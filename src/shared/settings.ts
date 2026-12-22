@@ -73,6 +73,10 @@ export const settingSchemas = {
   contextSeconds: z.number().int().min(MIN_CONTEXT_SECONDS).max(MAX_CONTEXT_SECONDS),
   /** The mode (issue 17) that shapes live answers and chat. An id that no longer exists counts as the default mode. */
   selectedModeId: z.string().min(1).max(100),
+  /** Screen context (issue 18): screenshots and image upload. Off by default; nothing is captured while it is off. */
+  screenContext: z.boolean(),
+  /** The shortcut that captures the screen under the window and opens the preview. */
+  askScreenShortcut: shortcutText,
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -108,6 +112,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   autoAnswer: false,
   contextSeconds: DEFAULT_CONTEXT_SECONDS,
   selectedModeId: DEFAULT_MODE_ID,
+  screenContext: false,
+  askScreenShortcut: 'Control+Alt+S',
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -144,6 +150,8 @@ export const SettingsPatchSchema = z
     autoAnswer: settingSchemas.autoAnswer.optional(),
     contextSeconds: settingSchemas.contextSeconds.optional(),
     selectedModeId: settingSchemas.selectedModeId.optional(),
+    screenContext: settingSchemas.screenContext.optional(),
+    askScreenShortcut: settingSchemas.askScreenShortcut.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
@@ -170,6 +178,7 @@ export const RendererSettingsPatchSchema = z
     autoAnswer: settingSchemas.autoAnswer.optional(),
     contextSeconds: settingSchemas.contextSeconds.optional(),
     selectedModeId: settingSchemas.selectedModeId.optional(),
+    screenContext: settingSchemas.screenContext.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

@@ -74,6 +74,14 @@ export function errorText(code: ErrorCode, provider: ProviderId | null): string 
       return 'That conversation or message does not exist.';
     case 'invalid_request':
       return 'The request is not valid.';
+    case 'screen_context_off':
+      return 'Screen context is turned off. Turn it on in Settings to use screenshots and images.';
+    case 'image_invalid':
+      return 'That image cannot be used. Use a PNG or JPEG of at most 10 MB.';
+    case 'image_not_available':
+      return 'The image is no longer available. Attach it again.';
+    case 'capture_failed':
+      return 'The screen could not be captured. Try again.';
     default:
       return `${Name} returned an error that Sideglass does not recognise.`;
   }

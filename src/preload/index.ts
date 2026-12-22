@@ -138,6 +138,14 @@ const api: SideglassApi = {
     duplicate: (id) => invoke('modes:duplicate', { id }),
     onChanged: (listener) => subscribe('modes:changed', () => listener()),
   },
+  screen: {
+    listSources: () => invoke('screen:listSources', undefined),
+    capture: (sourceId) => invoke('screen:capture', { sourceId }),
+    upload: () => invoke('screen:upload', undefined),
+    discard: (imageId) => invoke('screen:discard', { imageId }),
+    onState: (listener) => subscribe('screen:state', listener),
+    onCaptured: (listener) => subscribe('screen:captured', listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('sideglass', api);

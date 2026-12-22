@@ -73,6 +73,8 @@ describe('settings repository (AC3)', () => {
       autoAnswer: false,
       contextSeconds: 60,
       selectedModeId: 'general',
+      screenContext: false,
+      askScreenShortcut: 'Control+Alt+S',
     });
   });
 
