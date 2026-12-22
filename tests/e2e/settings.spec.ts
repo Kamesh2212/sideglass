@@ -38,6 +38,8 @@ const DEFAULTS = {
   autoAnswer: false,
   contextSeconds: 60,
   selectedModeId: 'general',
+  screenContext: false,
+  askScreenShortcut: 'Control+Alt+S',
 };
 
 // The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.

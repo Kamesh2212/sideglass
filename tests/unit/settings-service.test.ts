@@ -175,6 +175,8 @@ describe('emitter', () => {
       'answers:delta',
       'answers:finished',
       'modes:changed',
+      'screen:state',
+      'screen:captured',
     ]);
   });
 });

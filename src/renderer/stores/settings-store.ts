@@ -46,6 +46,8 @@ interface SettingsState {
       | 'contextSeconds'
     >,
   ): Promise<void>;
+  /** Screen context (issue 18): screenshots and image upload. */
+  setScreenContext(on: boolean): Promise<void>;
   /** The mode (issue 17) that shapes the next answer and chat message. */
   selectMode(id: string): Promise<void>;
   changeShortcut(name: ShortcutName, accelerator: string): Promise<boolean>;
@@ -130,6 +132,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async updateListening(patch) {
     const result = await window.sideglass.settings.update(patch);
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async setScreenContext(on) {
+    const result = await window.sideglass.settings.update({ screenContext: on });
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

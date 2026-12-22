@@ -240,7 +240,7 @@ test('AC3: the selected mode shapes the next live answer and chat message, shows
       value: { modeId: string | null; promptVersion: string }[];
     }
   ).value;
-  expect(stored.map((r) => [r.modeId, r.promptVersion])).toEqual([[created.value.id, 'answer@2']]);
+  expect(stored.map((r) => [r.modeId, r.promptVersion])).toEqual([[created.value.id, 'answer@3']]);
 
   // Switching to a built-in applies to the next answer; the earlier card keeps its own mode.
   await page.getByTestId('mode-select').selectOption('system_design');

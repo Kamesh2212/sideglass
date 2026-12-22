@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ERROR_CODES } from './errors';
 import { ProviderIdSchema } from './providers';
+import { ImageIdSchema } from './screen';
 
 /** `regenerate`, `shorter`, `longer` and `followup` link to the answer they came from (`parentId`). */
 export const ANSWER_KINDS = ['answer', 'shorter', 'longer', 'followup', 'regenerate'] as const;
@@ -57,9 +58,14 @@ export const AnswersStartRequestSchema = z
       .string()
       .max(MAX_QUESTION_LENGTH * 2)
       .optional(),
+    /** An image held by the main process (issue 18), for a typed question only. Used once. */
+    imageId: ImageIdSchema.optional(),
   })
   .refine((r) => (r.eventId === undefined) !== (r.question === undefined), {
     message: 'Give either a detected question or a typed one.',
+  })
+  .refine((r) => r.imageId === undefined || r.question !== undefined, {
+    message: 'An image goes with a typed question.',
   });
 export type AnswersStartRequest = z.infer<typeof AnswersStartRequestSchema>;
 

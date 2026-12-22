@@ -5,7 +5,8 @@ import { AppFailure, type ErrorCode } from '../../shared/errors';
 import type { Mode } from '../../shared/modes';
 import type { ProviderId } from '../../shared/providers';
 import type { Settings } from '../../shared/settings';
-import type { AIProvider } from '../ai/types';
+import type { AIImage, AIMessage, AIProvider } from '../ai/types';
+import { IMAGE_MARKER } from '../../shared/screen';
 import type { ConversationRepository } from '../storage/conversation-repository';
 import { buildContext } from './context-builder';
 import { renderChatSystem } from '../prompts/templates';
@@ -39,6 +40,11 @@ export interface ChatServiceOptions {
   };
   /** The mode of now (issue 17), which shapes the system text of every request. Without it the base text is used. */
   mode?: () => Mode | null;
+  /**
+   * Issue 18: turns an image id into the image for one request, and forgets it. Throws `image_not_available` or
+   * `screen_context_off`. Without it a message cannot carry an image.
+   */
+  takeImage?: (imageId: string, provider: ProviderId) => AIImage;
   /** A failing or missing window must never stop a reply: errors from this are swallowed. */
   emit: (name: 'chat:event', payload: ChatEvent) => void;
   now: () => number;
@@ -52,6 +58,7 @@ export interface SendRequest {
   provider: ProviderId;
   model: string;
   text: string;
+  imageId?: string;
 }
 export interface RetryRequest {
   conversationId: string;
@@ -85,7 +92,7 @@ interface Active {
   messageId: string;
   provider: ProviderId;
   model: string;
-  request: { model: string; system: string; messages: { role: 'user' | 'assistant'; text: string }[] };
+  request: { model: string; system: string; messages: AIMessage[] };
   /** Everything received so far. */
   text: string;
   /** How much of `text` the page has been sent. */
@@ -154,6 +161,8 @@ export function createChatService(options: ChatServiceOptions): ChatService {
     a.startTimer = null;
     if (active.get(a.conversationId) === a) active.delete(a.conversationId);
     a.controller.abort();
+    // The image is not kept a moment longer than the request needs it.
+    for (const m of a.request.messages) delete m.image;
   }
 
   function flush(a: Active): void {
@@ -320,17 +329,22 @@ export function createChatService(options: ChatServiceOptions): ChatService {
     }, 0);
   }
 
-  function requestFor(messages: Message[], provider: ProviderId, model: string) {
+  function requestFor(messages: Message[], provider: ProviderId, model: string, image?: AIImage) {
     const limits = limitsOf(provider, model);
     const context = buildContext({
       messages,
       contextWindow: limits?.contextWindow ?? null,
       maxOutputTokens: limits?.maxOutputTokens ?? null,
     });
-    return {
-      context,
-      request: { model, system: renderChatSystem(options.mode?.() ?? null), messages: context.messages },
+    const request: Active['request'] = {
+      model,
+      system: renderChatSystem(options.mode?.() ?? null, image !== undefined),
+      messages: context.messages.map((m): AIMessage => ({ ...m })),
     };
+    // The image goes with the newest user message, the one being asked now.
+    const last = request.messages.at(-1);
+    if (image && last?.role === 'user') last.image = image;
+    return { context, request };
   }
 
   function rememberTarget(provider: ProviderId, model: string): void {
@@ -366,14 +380,21 @@ export function createChatService(options: ChatServiceOptions): ChatService {
   }
 
   const service: ChatService = {
-    send({ conversationId, provider, model, text }) {
+    send({ conversationId, provider, model, text, imageId }) {
       checkOpen();
-      const clean = text.trim();
-      if (clean === '' || clean.length > MAX_CHAT_TEXT_LENGTH)
+      const trimmed = text.trim();
+      if (trimmed === '' || trimmed.length > MAX_CHAT_TEXT_LENGTH)
         throw INVALID('The message must be 1 to 200,000 characters.');
       if (conversationId !== null && active.has(conversationId)) {
         throw new AppFailure('busy', 'This conversation is already waiting for a reply.');
       }
+      // After every other check: taking the image uses it up.
+      let image: AIImage | undefined;
+      if (imageId !== undefined) {
+        if (!options.takeImage) throw new AppFailure('screen_context_off', 'Screen context is turned off.');
+        image = options.takeImage(imageId, provider);
+      }
+      const clean = image ? `${trimmed}\n${IMAGE_MARKER}` : trimmed;
       const stored = repo.atomic(() => {
         let conversation =
           conversationId === null
@@ -400,7 +421,7 @@ export function createChatService(options: ChatServiceOptions): ChatService {
           conversation,
           user,
           assistant,
-          built: requestFor(repo.messages.list(conversation.id), provider, model),
+          built: requestFor(repo.messages.list(conversation.id), provider, model, image),
         };
       });
       return start(stored.conversation, stored.user, stored.assistant, stored.built, { provider, model });
@@ -415,6 +436,11 @@ export function createChatService(options: ChatServiceOptions): ChatService {
         const replaceable = last?.role === 'assistant' && (last.status === 'failed' || last.status === 'stopped');
         if (!last || !(replaceable || last.role === 'user')) {
           throw INVALID('There is no reply to try again.');
+        }
+        // The image was used up by the first try and is never stored: asking again would send the text alone.
+        const asked = replaceable ? repo.messages.list(conversationId).at(-2) : last;
+        if (asked?.role === 'user' && asked.text?.endsWith(IMAGE_MARKER)) {
+          throw new AppFailure('image_not_available', 'The image is no longer available. Attach it again.');
         }
         if (replaceable) repo.messages.remove(last.id);
         if (conversation.provider !== provider || conversation.model !== model) {

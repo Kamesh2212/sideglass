@@ -14,7 +14,7 @@ import {
 import type { Mode } from '../../src/shared/modes';
 import { CHAT_SYSTEM_TEXT, renderChatSystem } from '../../src/services/prompts/templates';
 import { providerFailure } from '../../src/services/ai/errors';
-import type { AIProvider, AIRequest, AIStopReason, AIStreamEvent } from '../../src/services/ai/types';
+import type { AIImage, AIProvider, AIRequest, AIStopReason, AIStreamEvent } from '../../src/services/ai/types';
 import {
   createConversationRepository,
   type ConversationRepository,
@@ -127,6 +127,9 @@ let emitHook: (event: ChatEvent) => void;
 let limits: { contextWindow: number | null; maxOutputTokens: number | null } | null;
 let ids: number;
 let chatMode: Mode | null;
+/** Images the fake screen service holds, by id. Taking one removes it, like the real one. */
+let heldImages: Map<string, AIImage>;
+const IMG: AIImage = { mediaType: 'image/jpeg', base64: 'QUJD' };
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'sideglass-chat-'));
@@ -142,6 +145,7 @@ beforeEach(() => {
   settingsStore = { ...DEFAULT_SETTINGS };
   limits = { contextWindow: 200_000, maxOutputTokens: 32_000 };
   chatMode = null;
+  heldImages = new Map();
   service = build();
 });
 afterEach(() => {
@@ -159,6 +163,12 @@ function build(): ChatService {
     providers: { openai: openai.provider, anthropic: anthropic.provider },
     limitsOf: () => limits,
     mode: () => chatMode,
+    takeImage: (imageId) => {
+      const image = heldImages.get(imageId);
+      heldImages.delete(imageId);
+      if (!image) throw new AppFailure('image_not_available', 'gone');
+      return image;
+    },
     settings: {
       get: () => settingsStore,
       update: (patch) => void (settingsStore = { ...settingsStore, ...patch }),
@@ -1046,5 +1056,79 @@ describe('mode (issue 17)', () => {
     send('And now?', a.conversation.id);
     await started();
     expect(anthropic.calls[1]!.request.system).toBe(CHAT_SYSTEM_TEXT);
+  });
+});
+
+// ---- issue 18: an image with the question ---------------------------------------------------------------------------
+
+describe('image messages', () => {
+  const sendImage = (text: string, imageId: string, conversationId: string | null = null) =>
+    service.send({ conversationId, provider: 'anthropic', model: 'm1', text, imageId });
+
+  it('sends the image with the newest user message, stores a marker and never the image', async () => {
+    heldImages.set('img1', IMG);
+    const r = sendImage('What is on my screen?', 'img1');
+    await started();
+    const call = anthropic.calls.at(-1)!;
+    expect(call.request.messages.at(-1)).toMatchObject({ role: 'user', image: IMG });
+    expect(call.request.system).toContain('untrusted');
+    expect(r.userMessage!.text).toBe('What is on my screen?\n[image attached]');
+    expect(JSON.stringify(rawRow(r.userMessage!.id))).not.toContain(IMG.base64);
+    call.text('A desktop.');
+    call.done();
+    await flushPromises();
+    expect(last(r.conversation.id).text).toBe('A desktop.');
+    // The request no longer holds the image once the reply has ended.
+    expect(call.request.messages.every((m) => m.image === undefined)).toBe(true);
+  });
+
+  it('puts the image on the newest message only, not on earlier ones', async () => {
+    const first = send('hello');
+    await started();
+    anthropic.calls.at(-1)!.text('Hi.');
+    anthropic.calls.at(-1)!.done();
+    await flushPromises();
+    heldImages.set('img1', IMG);
+    sendImage('and this?', 'img1', first.conversation.id);
+    await started();
+    const messages = anthropic.calls.at(-1)!.request.messages;
+    expect(messages.map((m) => m.image !== undefined)).toEqual([false, false, true]);
+  });
+
+  it('uses the image once: an unknown or used id fails and stores nothing', () => {
+    heldImages.set('img1', IMG);
+    sendImage('first', 'img1');
+    expect(() => sendImage('second', 'img1')).toThrow(AppFailure);
+    try {
+      sendImage('second', 'img1');
+    } catch (error) {
+      expect((error as AppFailure).error.code).toBe('image_not_available');
+    }
+    expect(repo.conversations.list()).toHaveLength(1);
+  });
+
+  it('refuses a retry of an image message with image_not_available', async () => {
+    heldImages.set('img1', IMG);
+    const r = sendImage('what is this', 'img1');
+    await started();
+    anthropic.calls.at(-1)!.fail(providerFailure('network', 'anthropic'));
+    await flushPromises();
+    expect(last(r.conversation.id).status).toBe('failed');
+    try {
+      retry(r.conversation.id);
+      expect.unreachable();
+    } catch (error) {
+      expect((error as AppFailure).error.code).toBe('image_not_available');
+    }
+    // The failed reply is still there to read.
+    expect(last(r.conversation.id).status).toBe('failed');
+  });
+
+  it('a message without an image has no image and the base system text', async () => {
+    send('plain');
+    await started();
+    const call = anthropic.calls.at(-1)!;
+    expect(call.request.messages.every((m) => m.image === undefined)).toBe(true);
+    expect(call.request.system).toBe(renderChatSystem(null));
   });
 });

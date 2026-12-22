@@ -43,6 +43,9 @@ export interface WindowManager {
   getWindow(): BrowserWindow | null;
   show(): void;
   hide(): void;
+  /** Hides the window for a screen capture. True when it was visible and must be given back with `restoreAfterCapture`. */
+  hideForCapture(): boolean;
+  restoreAfterCapture(): void;
   toggle(): void;
   minimise(): void;
   /** Moves the window one step (40 px), staying inside the work area. Does nothing while it is hidden. */
@@ -233,6 +236,16 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     getWindow: () => (win && !win.isDestroyed() ? win : null),
     show,
     hide,
+    hideForCapture() {
+      if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return false;
+      win.hide();
+      return true;
+    },
+    restoreAfterCapture() {
+      if (!win || win.isDestroyed()) return;
+      win.showInactive();
+      win.focus();
+    },
     toggle() {
       if (!win || win.isDestroyed()) return;
       const action = toggleAction({

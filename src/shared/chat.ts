@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ConversationSchema, MessageSchema } from './conversations';
 import type { ErrorCode } from './errors';
 import { ProviderIdSchema, type ProviderId } from './providers';
+import { ImageIdSchema } from './screen';
 
 export const MAX_CHAT_TEXT_LENGTH = 200_000;
 export const MAX_ID_LENGTH = 64;
@@ -74,6 +75,14 @@ export function errorText(code: ErrorCode, provider: ProviderId | null): string 
       return 'That conversation or message does not exist.';
     case 'invalid_request':
       return 'The request is not valid.';
+    case 'screen_context_off':
+      return 'Screen context is turned off. Turn it on in Settings to use screenshots and images.';
+    case 'image_invalid':
+      return 'That image cannot be used. Use a PNG or JPEG of at most 10 MB.';
+    case 'image_not_available':
+      return 'The image is no longer available. Attach it again.';
+    case 'capture_failed':
+      return 'The screen could not be captured. Try again.';
     default:
       return `${Name} returned an error that Sideglass does not recognise.`;
   }
@@ -87,6 +96,8 @@ export const ChatSendRequestSchema = z.strictObject({
   provider: ProviderIdSchema,
   model: ModelIdSchema,
   text: z.string().max(MAX_CHAT_TEXT_LENGTH * 2),
+  /** An image held by the main process (issue 18). It is used once; the stored text gets a marker, not the image. */
+  imageId: ImageIdSchema.optional(),
 });
 export type ChatSendRequest = z.infer<typeof ChatSendRequestSchema>;
 

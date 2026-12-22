@@ -80,6 +80,10 @@ export const otherHandlerStubs: Pick<
   | 'modes:update'
   | 'modes:delete'
   | 'modes:duplicate'
+  | 'screen:listSources'
+  | 'screen:capture'
+  | 'screen:upload'
+  | 'screen:discard'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -171,4 +175,10 @@ export const otherHandlerStubs: Pick<
     fetchedAt: null,
     error: null,
   }),
+  'screen:listSources': () => [],
+  'screen:capture': () => {
+    throw new Error('not used in this test');
+  },
+  'screen:upload': () => null,
+  'screen:discard': () => null,
 };

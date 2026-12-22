@@ -9,6 +9,12 @@ export interface TestHooks {
   trayMenu: () => unknown;
   /** The tray tooltip now (tests check that it says "listening"). */
   trayTooltip?: () => string;
+  /**
+   * Screen context (issue 18). A test cannot pick a real screen or drive a file dialog, so it names files here: with
+   * `image` set, the only source is a fake screen that returns that file; with `uploadFile` set, the upload dialog
+   * returns that file. `captureDelayMs` holds a capture open so a test can see the indicator.
+   */
+  screen?: { image: string | null; uploadFile: string | null; captureDelayMs: number };
 }
 
 export function installTestHooks(

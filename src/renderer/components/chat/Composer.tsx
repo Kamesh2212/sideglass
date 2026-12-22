@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { useChatStore } from '../../stores/chat-store';
 import { ModeSelect } from '../ModeSelect';
+import { ScreenButtons } from '../ScreenButtons';
 import { ModelSelect } from './ModelSelect';
 import { focusRing, secondaryButton } from './styles';
 
@@ -45,6 +46,7 @@ export function Composer({ locked, compact = false }: { locked: boolean; compact
         <div className={compact ? 'hidden' : 'contents'}>
           <ModelSelect />
           <ModeSelect />
+          <ScreenButtons target={{ kind: 'chat' }} />
         </div>
         <button
           type="button"

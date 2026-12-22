@@ -8,6 +8,7 @@ import { selectChatModels } from './openai-models';
 import {
   CONNECT_TIMEOUT_MS,
   IDLE_TIMEOUT_MS,
+  type AIMessage,
   type AIProvider,
   type AIRequest,
   type AIStopReason,
@@ -19,6 +20,19 @@ const MAX_MODELS = 2000;
 
 function usageOf(usage: { input_tokens: number; output_tokens: number } | null | undefined): TokenUsage | undefined {
   return usage ? { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens } : undefined;
+}
+
+/** A message as a Responses API input item. With an image, the content is parts: the image, then the text. */
+export function inputOf(m: AIMessage): OpenAI.Responses.ResponseInputItem.Message | OpenAI.Responses.EasyInputMessage {
+  if (!m.image) return { role: m.role, content: m.text };
+  return {
+    role: 'user',
+    content: [
+      // `high` fits 2048 px, which is what the image was prepared for, so small text on a screen stays readable.
+      { type: 'input_image', image_url: `data:${m.image.mediaType};base64,${m.image.base64}`, detail: 'high' },
+      { type: 'input_text', text: m.text },
+    ],
+  };
 }
 
 export function createOpenAIProvider(options: ProviderOptions): AIProvider {
@@ -69,7 +83,7 @@ export function createOpenAIProvider(options: ProviderOptions): AIProvider {
           {
             model: req.model,
             ...(req.system ? { instructions: req.system } : {}),
-            input: req.messages.map((m) => ({ role: m.role, content: m.text })),
+            input: req.messages.map(inputOf),
             stream: true,
             store: false,
             ...(req.maxOutputTokens ? { max_output_tokens: req.maxOutputTokens } : {}),

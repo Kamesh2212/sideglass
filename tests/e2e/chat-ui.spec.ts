@@ -72,7 +72,7 @@ async function type(text: string): Promise<void> {
 
 /** Presses Tab until the element with this test id has the focus. */
 async function tabTo(testId: string): Promise<void> {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     if (await page.evaluate((id) => document.activeElement?.getAttribute('data-testid') === id, testId)) return;
     await page.keyboard.press('Tab');
   }

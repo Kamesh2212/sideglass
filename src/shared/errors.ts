@@ -25,6 +25,10 @@ export const ERROR_CODES = [
   // Listening sessions (issue 14)
   'session_invalid_state',
   'no_audio_source',
+  // Screen context (issue 18)
+  'screen_context_off',
+  'image_invalid',
+  'image_not_available',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',

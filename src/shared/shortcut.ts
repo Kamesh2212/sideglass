@@ -11,6 +11,7 @@ export const SHORTCUT_NAMES = [
   'moveRight',
   'scrollUp',
   'scrollDown',
+  'askScreen',
 ] as const;
 export type ShortcutName = (typeof SHORTCUT_NAMES)[number];
 
@@ -23,6 +24,7 @@ export const SHORTCUT_SETTING = {
   moveRight: 'moveRightShortcut',
   scrollUp: 'scrollUpShortcut',
   scrollDown: 'scrollDownShortcut',
+  askScreen: 'askScreenShortcut',
 } as const satisfies Record<ShortcutName, SettingKey>;
 
 export const SHORTCUT_LABELS: Record<ShortcutName, string> = {
@@ -34,6 +36,7 @@ export const SHORTCUT_LABELS: Record<ShortcutName, string> = {
   moveRight: 'Move window right',
   scrollUp: 'Scroll answer up',
   scrollDown: 'Scroll answer down',
+  askScreen: 'Ask about the screen',
 };
 
 const MODIFIER_ALIASES: Record<string, 'Control' | 'Alt' | 'Shift' | 'Super'> = {
