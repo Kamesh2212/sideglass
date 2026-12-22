@@ -13,6 +13,7 @@ import { createCredentialStore } from '../services/credentials/credential-store'
 import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
 import { createDetectionRepository, type DetectionRepository } from '../services/storage/detection-repository';
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
+import { createModeRepository, type ModeRepository } from '../services/storage/mode-repository';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createSessionRepository, type SessionRepository } from '../services/storage/session-repository';
 import type { ChatEvent } from '../shared/chat';
@@ -41,6 +42,7 @@ export interface Services {
   sessions: SessionRepository;
   detection: DetectionRepository;
   answers: AnswerRepository;
+  modes: ModeRepository;
   /** The stream and complete calls of both providers, on the same keys as the chat. */
   aiProviders: Record<ProviderId, AIProvider>;
   /** Stage B of question detection, on the same providers and keys as the chat. */
@@ -87,6 +89,7 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     newId: randomUUID,
   });
+  const modes = createModeRepository({ db: database, now: Date.now, newId: randomUUID });
   try {
     answers.failInterrupted(); // a suggested answer left streaming by a crash or a power cut
     conversations.failInterrupted(); // needs no key, so it also runs while the history is locked
@@ -132,6 +135,7 @@ export function createServices(options: ServicesOptions): Services {
     sessions,
     detection,
     answers,
+    modes,
     aiProviders,
     classifier,
     models: catalog,

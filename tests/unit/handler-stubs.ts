@@ -75,6 +75,11 @@ export const otherHandlerStubs: Pick<
   | 'answers:refine'
   | 'answers:stop'
   | 'answers:list'
+  | 'modes:list'
+  | 'modes:create'
+  | 'modes:update'
+  | 'modes:delete'
+  | 'modes:duplicate'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -147,6 +152,17 @@ export const otherHandlerStubs: Pick<
   },
   'answers:stop': () => null,
   'answers:list': () => [],
+  'modes:list': () => [],
+  'modes:create': () => {
+    throw new Error('not used in this test');
+  },
+  'modes:update': () => {
+    throw new Error('not used in this test');
+  },
+  'modes:delete': () => null,
+  'modes:duplicate': () => {
+    throw new Error('not used in this test');
+  },
   'models:list': ({ provider }) => ({
     provider,
     models: [],

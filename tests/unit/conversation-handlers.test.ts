@@ -142,12 +142,22 @@ describe('clearAllData', () => {
     providerKeys: { delete: async (p: string) => void log.push(`key:${p}`) },
     resetSettings: () => void log.push('settings'),
     clearModelCache: () => void log.push('models'),
+    clearCustomModes: () => void log.push('modes'),
     announce: async () => void log.push('announce'),
   });
   it('runs in the specified order', async () => {
     const log: string[] = [];
     await clearAllData(deps(log) as never);
-    expect(log).toEqual(['abandon', 'history', 'key:openai', 'key:anthropic', 'settings', 'models', 'announce']);
+    expect(log).toEqual([
+      'abandon',
+      'history',
+      'key:openai',
+      'key:anthropic',
+      'settings',
+      'models',
+      'modes',
+      'announce',
+    ]);
   });
   it('stops when the history cannot be cleared', async () => {
     const log: string[] = [];

@@ -147,4 +147,79 @@ export const MIGRATIONS: readonly Migration[] = [
       db.exec('CREATE INDEX ai_responses_session ON ai_responses (session_id, created_at)');
     },
   },
+  {
+    version: 8,
+    name: 'modes',
+    up(db) {
+      db.exec(`CREATE TABLE modes (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        instructions TEXT NOT NULL,
+        detail TEXT NOT NULL CHECK (detail IN ('brief', 'balanced', 'detailed')),
+        tone TEXT NOT NULL CHECK (tone IN ('natural', 'professional', 'technical')),
+        layout TEXT NOT NULL CHECK (layout IN ('general', 'coding', 'system_design', 'debugging')),
+        language TEXT,
+        hint_only INTEGER NOT NULL CHECK (hint_only IN (0, 1)),
+        is_builtin INTEGER NOT NULL CHECK (is_builtin IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      ) STRICT`);
+      // The mode an answer was made with. No foreign key: a deleted custom mode must not delete answers.
+      db.exec('ALTER TABLE ai_responses ADD COLUMN mode_id TEXT');
+      const seed = db.prepare(
+        `INSERT INTO modes (id, name, description, instructions, detail, tone, layout, language, hint_only, is_builtin, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0, 1, 0, 0)`,
+      );
+      // A copy of the text at the time of this migration: later changes to a built-in need a new migration.
+      const BUILTINS: [string, string, string, string, string, string, string][] = [
+        [
+          'general',
+          'General meeting',
+          'Natural suggestions for meetings, calls and interviews.',
+          'Suggest what the user could say next in a meeting or call. Keep it natural and easy to say aloud.',
+          'balanced',
+          'natural',
+          'general',
+        ],
+        [
+          'technical',
+          'Technical',
+          'Precise answers to technical questions.',
+          'The conversation is technical. Use correct terms, name the trade-offs, and give a small example when it helps.',
+          'balanced',
+          'technical',
+          'general',
+        ],
+        [
+          'coding',
+          'Coding',
+          'Structured answers to coding questions.',
+          'The user is working on a coding question or interview problem. Solve it the way a careful engineer would.',
+          'balanced',
+          'technical',
+          'coding',
+        ],
+        [
+          'system_design',
+          'System design',
+          'Structured answers to system design questions.',
+          'The user is answering a system design question. Cover the design the way a senior engineer would in an interview.',
+          'detailed',
+          'technical',
+          'system_design',
+        ],
+        [
+          'study',
+          'Study',
+          'Clear explanations for learning.',
+          'The user is studying. Explain the idea step by step, define terms on first use, and give one short example.',
+          'detailed',
+          'natural',
+          'general',
+        ],
+      ];
+      for (const row of BUILTINS) seed.run(...row);
+    },
+  },
 ];
