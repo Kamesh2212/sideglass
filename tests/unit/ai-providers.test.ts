@@ -57,6 +57,12 @@ describe.each(dialects)('$id provider (AC1, AC3)', (d: Dialect) => {
       ]);
     });
 
+    it('complete() returns the whole text and usage', async () => {
+      server.script(d.route, sendEvents(scriptedEvents(d, ['Hel', 'lo'])));
+      const result = await d.create(server, {}).complete(REQUEST, noSignal());
+      expect(result).toEqual({ text: 'Hello', stopReason: 'end', usage: { inputTokens: 11, outputTokens: 7 } });
+    });
+
     it('keeps text in order when an event is split across chunks', async () => {
       const events = scriptedEvents(d, ['alpha ', 'beta ', 'gamma']);
       const bytes = Buffer.from(encodeSse(events));

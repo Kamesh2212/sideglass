@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { ModelInfo, TokenUsage } from '../../shared/ai';
 import { AppFailure } from '../../shared/errors';
+import { collectCompletion } from './complete';
 import { mapAnthropicError, providerFailure } from './errors';
 import { createGuardedFetch } from './guarded-fetch';
 import {
@@ -151,5 +152,5 @@ export function createAnthropicProvider(options: ProviderOptions): AIProvider {
     }
   }
 
-  return { id: 'anthropic', listModels, stream };
+  return { id: 'anthropic', listModels, stream, complete: (req, signal) => collectCompletion(stream(req, signal)) };
 }
