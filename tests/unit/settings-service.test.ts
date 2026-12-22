@@ -156,6 +156,7 @@ describe('emitter', () => {
       'window:open-settings',
       'shortcut:status',
       'window:scroll',
+      'window:click-through',
       'capture:status',
       'credentials:changed',
       'history:changed',
