@@ -3,10 +3,9 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription.
-  Last rerun: 884 unit (2 skipped), 96 e2e, fuses ok. Active: 14 (see Active).
-- Next: review 14 (full review: migration, SessionManager, banner), merge, then write brief 15 from `.claude/issues/15.md`
-  and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
+- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions.
+  Last rerun: 937 unit (2 skipped), 107 e2e, fuses ok. Active: 15 (see Active).
+- Next: review 15 when it reports, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
 - User asleep; said "keep working on issues one by one". Merge locally after review; never push unless asked.
 - Review routine: read report, check the risky file, `npx prettier --write .` in the worktree (CRLF noise), then
   `npm run check` and full `npm run test:e2e` there; merge --no-ff; board; remove worktree (folder delete often fails:
@@ -18,7 +17,7 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-- 14: session local_7727fd08-2bfe-47b5-b8e3-18ae5bff338b (dev-14), Sonnet high (state machine, migration, broad UI). Brief `.claude/briefs/14.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
@@ -70,6 +69,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 12 / 1 / approved (full review of `capture-permissions.ts`, `security.ts`): architect rerun 790 unit, 82 e2e. Notes for 13/14: loopback start can delay mic frames ~1 s (burst, no loss); e2e must never use `--use-fake-ui-for-media-stream` (bypasses permission handlers); permission-denied path only unit-tested.
 - 23 / 1 / approved (checked `test-hooks.ts` gate: unpackaged + SIDEGLASS_TEST_HOOKS=1 only): architect rerun 816 unit, 90 e2e. Shortcut IPC now a record of 8 named shortcuts.
 - 13 / 1 / approved (checked `realtime-guard.ts`: exact URL, local test only unpackaged): architect rerun 884 unit, 96 e2e. Unverified vs real service: `server_vad` with `gpt-transcribe`, error code names (one constant `TURN_DETECTION` to change).
+- 14 / 1 / approved (checked migration FK cascade + indexes): architect rerun 937 unit, 107 e2e. Transcription starts before audio; window close/quit stop the session; e2e sessions use mic only.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
