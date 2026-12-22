@@ -3,9 +3,9 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions.
-  Last rerun: 937 unit (2 skipped), 107 e2e, fuses ok. Active: 15 (see Active).
-- Next: review 15 when it reports, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
+- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions, 15 detection.
+  Last rerun: 981 unit (2 skipped), 112 e2e, fuses ok. Active: 16 (see Active).
+- Next: review 16 when it reports, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
 - User asleep; said "keep working on issues one by one". Merge locally after review; never push unless asked.
 - Review routine: read report, check the risky file, `npx prettier --write .` in the worktree (CRLF noise), then
   `npm run check` and full `npm run test:e2e` there; merge --no-ff; board; remove worktree (folder delete often fails:
@@ -17,7 +17,7 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-- 15: session local_1ba251af-47ef-46e2-b91c-0a017f8ff5c4 (dev-15), Sonnet medium (rules + classifier, clear spec). Brief `.claude/briefs/15.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
@@ -69,6 +69,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 23 / 1 / approved (checked `test-hooks.ts` gate: unpackaged + SIDEGLASS_TEST_HOOKS=1 only): architect rerun 816 unit, 90 e2e. Shortcut IPC now a record of 8 named shortcuts.
 - 13 / 1 / approved (checked `realtime-guard.ts`: exact URL, local test only unpackaged): architect rerun 884 unit, 96 e2e. Unverified vs real service: `server_vad` with `gpt-transcribe`, error code names (one constant `TURN_DETECTION` to change).
 - 14 / 1 / approved (checked migration FK cascade + indexes): architect rerun 937 unit, 107 e2e. Transcription starts before audio; window close/quit stop the session; e2e sessions use mic only.
+- 15 / 1 / approved (checked classifier quotes transcript as JSON strings, untrusted): architect rerun 981 unit, 112 e2e. Rules recall 0.96 / reject 0.98 on 93 cases. `complete()` built on `stream()`. OpenAI small model ids unconfirmed (falls back to chat model). Zustand: selectors must not return new [] each render (blanked page once).
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
