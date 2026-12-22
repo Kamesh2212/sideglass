@@ -1,6 +1,6 @@
 // Issue 23: opacity, click-through, keyboard move and scroll, compact bar. Only a local test AI server is used.
 // System-wide keys cannot be sent from a test, so the shortcuts are run through the same functions they call.
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { startAiServer, type AiServer, type Reply } from '../helpers/ai-server';
@@ -221,6 +221,16 @@ test('AC4: the scroll shortcuts scroll the message list', async () => {
   await expect.poll(top).toBeLessThan(afterTwo);
 });
 
+/** Recording has really begun (the button says so, so the page is listening for keys) before a key is sent. */
+async function startRecording(change: Locator): Promise<void> {
+  await expect(async () => {
+    await change.focus();
+    await expect(change).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(change).toHaveText('Press the new shortcut…', { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+}
+
 test('AC7: shortcuts are configurable, a combination of ours is refused, and failures are shown', async () => {
   const registered = (a: string) => app.evaluate(({ globalShortcut }, x) => globalShortcut.isRegistered(x), a);
   expect(await registered('Control+Shift+Space')).toBe(true);
@@ -234,15 +244,13 @@ test('AC7: shortcuts are configurable, a combination of ours is refused, and fai
 
   await openSettings();
   const change = page.getByTestId('shortcut-change-moveUp');
-  await change.focus();
-  await page.keyboard.press('Enter');
+  await startRecording(change);
   await page.keyboard.press('Control+Alt+ArrowDown');
   await expect(page.getByTestId('shortcut-error-moveUp')).toContainText('already used for "Move window down"');
   await expect(page.getByTestId('shortcut-current-moveUp')).toHaveText('Control+Alt+Up');
   await page.keyboard.press('Escape');
 
-  await change.focus();
-  await page.keyboard.press('Enter');
+  await startRecording(change);
   await page.keyboard.press('Control+Alt+Shift+F7');
   await expect(page.getByTestId('shortcut-current-moveUp')).toHaveText('Control+Alt+Shift+F7');
   expect(await registered('Control+Alt+Shift+F7')).toBe(true);

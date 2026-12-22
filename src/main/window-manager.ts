@@ -211,7 +211,11 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       applyLayout();
 
       created.once('ready-to-show', () => {
-        if (!options.startHidden) show();
+        if (options.startHidden) return;
+        // A start as the bar must stay the bar: showing it with focus would make the page grow it at once.
+        // A click, the shortcut or a reply grows it, as always.
+        if (bar) created.showInactive();
+        else show();
       });
       created.on('move', scheduleSave);
       created.on('resize', scheduleSave);
