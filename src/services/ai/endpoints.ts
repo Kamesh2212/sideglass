@@ -23,3 +23,13 @@ export function resolveEndpoints(input: { isPackaged: boolean; env: Record<strin
   if (!value || !match || port < 1 || port > 65535 || String(port) !== match[1]) return OFFICIAL_ENDPOINTS;
   return { openai: `${value}/openai/v1`, anthropic: `${value}/anthropic` };
 }
+
+/** The realtime transcription WebSocket. Verified 2026-12-22 against developers.openai.com (see docs/ARCHITECTURE.md). */
+export const OFFICIAL_REALTIME_URL = 'wss://api.openai.com/v1/realtime?intent=transcription';
+
+/** Same rule as `resolveEndpoints`: the official host, or in an unpackaged build the local test server. */
+export function resolveRealtimeUrl(input: { isPackaged: boolean; env: Record<string, string | undefined> }): string {
+  const official = resolveEndpoints(input);
+  if (official.openai === OFFICIAL_ENDPOINTS.openai) return OFFICIAL_REALTIME_URL;
+  return `${official.openai.replace(/^http:/, 'ws:')}/realtime?intent=transcription`;
+}
