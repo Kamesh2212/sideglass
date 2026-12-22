@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import type { ModelInfo, TokenUsage } from '../../shared/ai';
 import { AppFailure } from '../../shared/errors';
+import { collectCompletion } from './complete';
 import { mapOpenAIError, mapOpenAIEventError, providerFailure } from './errors';
 import { createGuardedFetch } from './guarded-fetch';
 import { selectChatModels } from './openai-models';
@@ -151,5 +152,5 @@ export function createOpenAIProvider(options: ProviderOptions): AIProvider {
     }
   }
 
-  return { id: 'openai', listModels, stream };
+  return { id: 'openai', listModels, stream, complete: (req, signal) => collectCompletion(stream(req, signal)) };
 }

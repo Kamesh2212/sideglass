@@ -34,6 +34,13 @@ interface SettingsState {
       'listenMicrophone' | 'listenSystemAudio' | 'microphoneDeviceId' | 'transcriptRetentionDays'
     >,
   ): Promise<void>;
+  /** The Detection section: on/off, types, minimum confidence, model. */
+  updateDetection(
+    patch: Pick<
+      RendererSettingsPatch,
+      'detectionEnabled' | 'detectionTypes' | 'detectionMinConfidence' | 'detectionModel'
+    >,
+  ): Promise<void>;
   changeShortcut(name: ShortcutName, accelerator: string): Promise<boolean>;
   setShortcutError(error: { name: ShortcutName; message: string } | null): void;
   /** Reads the state back from the window again. */
@@ -115,6 +122,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   },
 
   async updateListening(patch) {
+    const result = await window.sideglass.settings.update(patch);
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async updateDetection(patch) {
     const result = await window.sideglass.settings.update(patch);
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });

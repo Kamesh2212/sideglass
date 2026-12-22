@@ -26,6 +26,7 @@ import {
   type ExportResult,
   type Message,
 } from './conversations';
+import { DetectedEventSchema, type DetectedEvent } from './detection';
 import { ModelListSchema, ModelsListRequestSchema, type ModelList } from './ai';
 import {
   AudioStartRequestSchema,
@@ -67,7 +68,7 @@ import {
 } from './sessions';
 import type { Result } from './errors';
 import { HistoryStateSchema, type HistoryState } from './history';
-import type { ProviderId } from './providers';
+import { ProviderIdSchema, type ProviderId } from './providers';
 import { RendererSettingsPatchSchema, SettingsSchema, type Settings } from './settings';
 
 export const AppInfoSchema = z.object({
@@ -172,6 +173,17 @@ export const contract = {
   'sessions:delete': { request: SessionsIdRequestSchema, response: z.null() },
   // The save dialog and the file write happen in main; the content never reaches the page.
   'sessions:export': { request: SessionsExportRequestSchema, response: ExportResultSchema },
+  // Question detection (issue 15). Fails with `history_locked` while the history cannot be read.
+  'detection:list': {
+    request: z.strictObject({ sessionId: z.string().min(1).max(100) }),
+    response: z.array(DetectedEventSchema),
+  },
+  'detection:dismiss': { request: z.strictObject({ id: z.string().min(1).max(100) }), response: DetectedEventSchema },
+  // The model detection uses now: the saved choice, or the automatic default. Never makes a request to a provider.
+  'detection:model': {
+    request: z.undefined(),
+    response: z.strictObject({ provider: ProviderIdSchema, model: z.string(), automatic: z.boolean() }),
+  },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -202,6 +214,8 @@ export const events = {
   'sessions:segment': SessionSegmentEventSchema,
   // The line being spoken; empty text clears it. Never stored.
   'sessions:partial': SessionPartialSchema,
+  // A question or request was detected in the running session and stored.
+  'detection:event': DetectedEventSchema,
 } as const;
 
 export type Events = typeof events;
@@ -323,5 +337,11 @@ export interface SideglassApi {
     onState(listener: (runtime: SessionRuntime) => void): () => void;
     onSegment(listener: (segment: SessionSegmentEvent) => void): () => void;
     onPartial(listener: (partial: SessionPartial) => void): () => void;
+  };
+  detection: {
+    list(sessionId: string): Promise<Result<DetectedEvent[]>>;
+    dismiss(id: string): Promise<Result<DetectedEvent>>;
+    model(): Promise<Result<ResponseOf<'detection:model'>>>;
+    onEvent(listener: (event: DetectedEvent) => void): () => void;
   };
 }

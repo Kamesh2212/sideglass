@@ -68,6 +68,9 @@ export const otherHandlerStubs: Pick<
   | 'sessions:rename'
   | 'sessions:delete'
   | 'sessions:export'
+  | 'detection:list'
+  | 'detection:dismiss'
+  | 'detection:model'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -127,6 +130,11 @@ export const otherHandlerStubs: Pick<
   },
   'sessions:delete': () => null,
   'sessions:export': () => ({ saved: false, path: null }),
+  'detection:list': () => [],
+  'detection:dismiss': () => {
+    throw new Error('not used in this test');
+  },
+  'detection:model': () => ({ provider: 'openai', model: 'm', automatic: true }),
   'models:list': ({ provider }) => ({
     provider,
     models: [],

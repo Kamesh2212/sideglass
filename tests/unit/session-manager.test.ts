@@ -37,6 +37,8 @@ let states: SessionRuntime[];
 let finals: { liveId: string; text: string | null; seq: number }[];
 let partials: { id: string; text: string }[];
 let failures: string[];
+let detected: { sessionId: string; seq: number; text: string }[];
+let detectFails: boolean;
 let manager: SessionManager;
 
 const code = async (work: () => Promise<unknown>): Promise<string> => {
@@ -70,6 +72,8 @@ beforeEach(() => {
   finals = [];
   partials = [];
   failures = [];
+  detected = [];
+  detectFails = false;
   repo = createSessionRepository({
     db,
     cipher: () => {
@@ -112,6 +116,10 @@ beforeEach(() => {
     emitSegment: (s) => void finals.push({ liveId: s.liveId, text: s.text, seq: s.seq }),
     emitPartial: (p) => void partials.push({ id: p.id, text: p.text }),
     onFailure: (area, failure) => void failures.push(`${area}:${failure}`),
+    onFinal: (segment) => {
+      detected.push(segment);
+      if (detectFails) throw new Error('detection broke');
+    },
   });
 });
 afterEach(() => {
@@ -246,6 +254,21 @@ describe('transcript segments', () => {
       [1, 'microphone', null, 'hello there'],
       [2, 'system', 'spk_1', 'second'],
     ]);
+  });
+
+  it('passes each stored final (never a partial) to detection, and a failing detection changes nothing', async () => {
+    await manager.start();
+    const id = manager.runtime().session!.id;
+    manager.handleSegment(segment({ id: 'p1', isFinal: false, text: 'hel' }));
+    manager.handleSegment(segment({ id: 'p1', seq: 1, text: 'What is a thread?' }));
+    detectFails = true;
+    manager.handleSegment(segment({ id: 'p2', seq: 2, text: 'second' }));
+    expect(detected).toEqual([
+      { sessionId: id, seq: 1, text: 'What is a thread?' },
+      { sessionId: id, seq: 2, text: 'second' },
+    ]);
+    expect(repo.segments.list(id)).toHaveLength(2);
+    expect(finals).toHaveLength(2);
   });
 
   it('keeps finals that arrive while paused out of the list of partials, and nothing after stop', async () => {

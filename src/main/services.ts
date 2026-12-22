@@ -6,8 +6,10 @@ import { resolveEndpoints } from '../services/ai/endpoints';
 import { createModelCatalog, type ModelCatalog } from '../services/ai/model-catalog';
 import { createOpenAIProvider } from '../services/ai/openai-provider';
 import { createChatService, type ChatService } from '../services/chat/chat-service';
+import { createClassifier, type Classifier } from '../services/detection/classifier';
 import { createCredentialStore } from '../services/credentials/credential-store';
 import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
+import { createDetectionRepository, type DetectionRepository } from '../services/storage/detection-repository';
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createSessionRepository, type SessionRepository } from '../services/storage/session-repository';
@@ -26,7 +28,7 @@ export interface ServicesOptions {
   settings: SettingsService;
   emit: (name: 'chat:event', payload: ChatEvent) => void;
   /** Provider failures, as codes only. */
-  onProviderFailure?: (area: 'chat' | 'models', provider: ProviderId, code: string) => void;
+  onProviderFailure?: (area: 'chat' | 'models' | 'detection', provider: ProviderId, code: string) => void;
 }
 
 export interface Services {
@@ -35,6 +37,9 @@ export interface Services {
   history: HistoryKey;
   conversations: ConversationRepository;
   sessions: SessionRepository;
+  detection: DetectionRepository;
+  /** Stage B of question detection, on the same providers and keys as the chat. */
+  classifier: Classifier;
   models: ModelCatalog;
   chat: ChatService;
 }
@@ -60,6 +65,12 @@ export function createServices(options: ServicesOptions): Services {
     newId: randomUUID,
   });
   const sessions = createSessionRepository({
+    db: database,
+    cipher: () => history.cipher(),
+    now: Date.now,
+    newId: randomUUID,
+  });
+  const detection = createDetectionRepository({
     db: database,
     cipher: () => history.cipher(),
     now: Date.now,
@@ -98,5 +109,9 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     onFailure: (provider, code) => options.onProviderFailure?.('chat', provider, code),
   });
-  return { providerKeys, history, conversations, sessions, models: catalog, chat };
+  const classifier = createClassifier({
+    providers: aiProviders,
+    onFailure: (code) => options.onProviderFailure?.('detection', 'openai', code),
+  });
+  return { providerKeys, history, conversations, sessions, detection, classifier, models: catalog, chat };
 }

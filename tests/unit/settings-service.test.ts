@@ -170,6 +170,7 @@ describe('emitter', () => {
       'sessions:state',
       'sessions:segment',
       'sessions:partial',
+      'detection:event',
     ]);
   });
 });

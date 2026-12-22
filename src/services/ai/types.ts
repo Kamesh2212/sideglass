@@ -1,5 +1,6 @@
 import type { ModelInfo, TokenUsage } from '../../shared/ai';
 import type { ProviderId } from '../../shared/providers';
+import type { AICompletion } from './complete';
 
 export interface AIRequest {
   model: string;
@@ -19,6 +20,8 @@ export interface AIProvider {
   listModels(signal: AbortSignal): Promise<ModelInfo[]>;
   /** Yields text, then exactly one `done`. Failures are thrown as `AppFailure`; an abort throws `cancelled`. */
   stream(req: AIRequest, signal: AbortSignal): AsyncIterable<AIStreamEvent>;
+  /** One request, the whole answer at once. Same key handling, limits and error mapping as `stream`; failures are `AppFailure`. */
+  complete(req: AIRequest, signal: AbortSignal): Promise<AICompletion>;
 }
 
 /** What each adapter needs. `getKey` is called for every request; `fetch` is already guarded. */

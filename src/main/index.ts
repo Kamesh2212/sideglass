@@ -25,6 +25,7 @@ import { createSelfTestDeps } from './capture-self-test-electron';
 import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createAudioHandlers } from './ipc/audio-handlers';
 import { createTranscriptionHandlers } from './ipc/transcription-handlers';
+import { createDetectionHandlers } from './ipc/detection-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
 import { createMicTestHandlers } from './ipc/mic-test-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
@@ -61,6 +62,8 @@ import { createOpenAIRealtimeProvider } from '../services/transcription/openai-r
 import { createTranscriptionService, type TranscriptionService } from '../services/transcription/transcription-service';
 import { createMicTest } from '../services/sessions/mic-test';
 import { purgeExpiredSessions } from '../services/sessions/retention';
+import { createDetectionService, type DetectionService } from '../services/detection/detection-service';
+import { defaultDetectionModel } from '../services/detection/models';
 import { createSessionManager, type SessionManager } from '../services/sessions/session-manager';
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
@@ -106,6 +109,7 @@ let windows: WindowManager | null = null;
 let captureWindow: ReturnType<typeof createCaptureWindow> | null = null;
 let transcriptionService: TranscriptionService | null = null;
 let sessionManager: SessionManager | null = null;
+let detectionService: DetectionService | null = null;
 /** Set once a listening session has been stopped on quit, so the next quit goes through. */
 let quitSettled = false;
 let tray: TrayHandle | null = null;
@@ -167,6 +171,8 @@ void app.whenReady().then(() => {
     history,
     conversations,
     sessions,
+    detection,
+    classifier,
     models: modelCatalog,
     chat,
   } = createServices({
@@ -247,6 +253,36 @@ void app.whenReady().then(() => {
     onFailure: (_source, code) => log.warn('transcription', code),
   });
   transcriptionService = transcription;
+  // Question detection (issue 15): off until the user turns it on. Codes only in the log, never transcript text.
+  /** The model list of a provider, asked for once per run (the saved list is used after that). It never rejects. */
+  const listed = new Map<string, Promise<unknown>>();
+  async function detectionModel(refreshList: boolean) {
+    const now = settings.get();
+    if (now.detectionModel) return { ...now.detectionModel, automatic: false };
+    const provider = now.chatTarget?.provider ?? 'openai';
+    // The saved list says which small model exists. Settings always refresh it; detection waits for it only once.
+    if (refreshList) await modelCatalog.list(provider);
+    else {
+      if (!listed.has(provider)) listed.set(provider, modelCatalog.list(provider));
+      await listed.get(provider);
+    }
+    return {
+      ...defaultDetectionModel(now.chatTarget, (p, m) => modelCatalog.find(p, m) !== null),
+      automatic: true,
+    };
+  }
+  detectionService = createDetectionService({
+    repo: detection,
+    classifier,
+    settings: () => {
+      const now = settings.get();
+      return { enabled: now.detectionEnabled, types: now.detectionTypes, minConfidence: now.detectionMinConfidence };
+    },
+    target: () => detectionModel(false),
+    now: Date.now,
+    emit: (event) => emit('detection:event', event),
+    onFailure: (code) => log.warn('detection', code),
+  });
   const sessionsManager = createSessionManager({
     repo: sessions,
     audio,
@@ -264,8 +300,12 @@ void app.whenReady().then(() => {
     },
     ensureHistoryReady: () => void history.cipher(),
     now: Date.now,
+    onFinal: (segment) => detectionService?.handleFinal(segment),
     emitState: (runtime) => {
       emit('sessions:state', runtime);
+      if (runtime.session && (runtime.state === 'completed' || runtime.state === 'error')) {
+        detectionService?.endSession(runtime.session.id);
+      }
       tray?.setListening(runtime.state === 'listening' || runtime.state === 'paused' ? runtime.state : null);
     },
     emitSegment: (segment) => emit('sessions:segment', segment),
@@ -411,6 +451,11 @@ void app.whenReady().then(() => {
         writeFile: writeTextFileAtomic,
         onChanged: () => emit('conversations:changed', undefined),
         now: () => new Date(),
+      }),
+      ...createDetectionHandlers({
+        repo: detection,
+        ensureReady: () => void history.cipher(),
+        model: () => detectionModel(true),
       }),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),

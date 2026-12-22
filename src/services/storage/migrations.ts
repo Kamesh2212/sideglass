@@ -102,4 +102,23 @@ export const MIGRATIONS: readonly Migration[] = [
       db.exec('CREATE INDEX transcript_segments_session_seq ON transcript_segments (session_id, seq)');
     },
   },
+  {
+    version: 6,
+    name: 'detected_events',
+    up(db) {
+      db.exec(`CREATE TABLE detected_events (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        question BLOB NOT NULL,
+        confidence REAL NOT NULL,
+        seq_start INTEGER NOT NULL,
+        seq_end INTEGER NOT NULL,
+        dedup_key TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('new', 'answered', 'dismissed')),
+        created_at INTEGER NOT NULL
+      ) STRICT`);
+      db.exec('CREATE INDEX detected_events_session ON detected_events (session_id, seq_start)');
+    },
+  },
 ];

@@ -20,6 +20,15 @@ export interface FakeRealtimeOptions {
    * it. 0 turns this off and the test emits events itself.
    */
   autoUtteranceBytes?: number;
+  /** What the automatic utterances say, in turn and then again from the start. Default: "utterance N". */
+  utterances?: string[];
+  /**
+   * Answers `POST /openai/v1/responses` (a model request) with this text as a streamed reply. Without it, such
+   * requests get a 404. Every request body is kept in `modelRequests`.
+   */
+  modelReply?: (body: Record<string, unknown>) => string;
+  /** The ids `GET /openai/v1/models` lists. Without it, that request gets a 404. */
+  modelIds?: string[];
 }
 
 export interface FakeRealtimeServer {
@@ -28,6 +37,8 @@ export interface FakeRealtimeServer {
   /** The address the adapter uses. */
   url: string;
   connections: FakeConnection[];
+  /** Bodies of the model requests (`/openai/v1/responses`) received, in order. */
+  modelRequests: Record<string, unknown>[];
   /** Sends an event to one connection (default: the newest). */
   emit(event: unknown, index?: number): void;
   /** Ends every open connection without a close handshake, as a network drop does. */
@@ -48,7 +59,56 @@ export async function startFakeRealtimeServer(options: FakeRealtimeOptions = {})
   const rejections: number[] = [];
   let items = 0;
   const wss = new WebSocketServer({ noServer: true });
-  const server: Server = createServer((_request, response) => response.writeHead(404).end());
+  const modelRequests: Record<string, unknown>[] = [];
+  const server: Server = createServer((request, response) => {
+    const route = (request.url ?? '').split('?')[0];
+    if (request.method === 'GET' && route === '/openai/v1/models' && options.modelIds) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({
+          object: 'list',
+          data: options.modelIds.map((id, i) => ({
+            id,
+            object: 'model',
+            created: 1_700_000_000 + i,
+            owned_by: 'test',
+          })),
+        }),
+      );
+      return;
+    }
+    if (request.method === 'POST' && route === '/openai/v1/responses' && options.modelReply) {
+      const chunks: Buffer[] = [];
+      request.on('data', (c: Buffer) => chunks.push(c));
+      request.on('end', () => {
+        let body: Record<string, unknown> = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+        } catch {
+          // an empty or broken body is kept as {}
+        }
+        modelRequests.push(body);
+        const send = (data: Record<string, unknown>) =>
+          response.write(`event: ${String(data.type)}\ndata: ${JSON.stringify(data)}\n\n`);
+        response.writeHead(200, { 'content-type': 'text/event-stream' });
+        send({ type: 'response.created', response: { id: 'resp_fake', status: 'in_progress' } });
+        send({
+          type: 'response.output_text.delta',
+          item_id: 'i',
+          output_index: 0,
+          content_index: 0,
+          delta: options.modelReply!(body),
+        });
+        send({
+          type: 'response.completed',
+          response: { id: 'resp_fake', status: 'completed', usage: { input_tokens: 5, output_tokens: 5 } },
+        });
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(404).end();
+  });
   server.on('connection', (socket) => {
     raw.add(socket);
     socket.on('close', () => raw.delete(socket));
@@ -94,7 +154,10 @@ export async function startFakeRealtimeServer(options: FakeRealtimeOptions = {})
           if (autoBytes > 0 && sinceUtterance >= autoBytes) {
             sinceUtterance = 0;
             const id = `item_${++items}`;
-            const words = [`utterance`, `${items}`];
+            const said = options.utterances?.length
+              ? options.utterances[(items - 1) % options.utterances.length]!
+              : null;
+            const words = said ? said.split(' ') : [`utterance`, `${items}`];
             words.forEach((word, i) =>
               ws.send(
                 JSON.stringify({
@@ -130,6 +193,7 @@ export async function startFakeRealtimeServer(options: FakeRealtimeOptions = {})
     baseUrl: `http://127.0.0.1:${port}`,
     url: `ws://127.0.0.1:${port}${PATH}?intent=transcription`,
     connections,
+    modelRequests,
     emit(event, index = connections.length - 1) {
       const connection = connections[index];
       const ws = connection ? sockets.get(connection) : undefined;

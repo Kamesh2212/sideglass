@@ -59,6 +59,17 @@ describe('settings repository (AC3)', () => {
       listenSystemAudio: true,
       microphoneDeviceId: null,
       transcriptRetentionDays: 0,
+      detectionEnabled: false,
+      detectionTypes: [
+        'direct_question',
+        'follow_up_question',
+        'technical_question',
+        'coding_question',
+        'system_design_question',
+        'clarification_request',
+      ],
+      detectionMinConfidence: 0.6,
+      detectionModel: null,
     });
   });
 
@@ -73,6 +84,32 @@ describe('settings repository (AC3)', () => {
       windowBounds: { x: 1, y: -2, width: 300, height: 400 },
     });
     expect(invalid).toEqual([]);
+  });
+
+  it('persists the detection settings and validates them (AC4, AC6)', () => {
+    const first = repo();
+    first.repo.update({
+      detectionEnabled: true,
+      detectionTypes: ['coding_question'],
+      detectionMinConfidence: 0.8,
+      detectionModel: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+    });
+    first.db.close();
+    expect(repo().repo.getAll()).toMatchObject({
+      detectionEnabled: true,
+      detectionTypes: ['coding_question'],
+      detectionMinConfidence: 0.8,
+      detectionModel: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+    });
+    for (const bad of [
+      { detectionTypes: ['made_up'] },
+      { detectionMinConfidence: 1.5 },
+      { detectionModel: { provider: 'nope', model: 'x' } },
+      { detectionEnabled: 'yes' },
+    ]) {
+      expect(RendererSettingsPatchSchema.safeParse(bad).success).toBe(false);
+    }
+    expect(RendererSettingsPatchSchema.safeParse({ detectionModel: null }).success).toBe(true);
   });
 
   it('bad JSON and a wrong type affect only that key, and the rows are left alone', () => {
