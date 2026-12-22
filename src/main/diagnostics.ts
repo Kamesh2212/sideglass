@@ -19,6 +19,8 @@ export interface DiagnosticsSources {
   capture: () => CaptureStatus;
   log: () => string[];
   usage: () => UsageReport;
+  /** The last lines of the crash log; may throw. */
+  crashes: () => string[];
   now: () => number;
 }
 
@@ -53,6 +55,12 @@ export async function collectDiagnostics(src: DiagnosticsSources): Promise<Diagn
   } catch {
     log = [];
   }
+  let crashes: string[];
+  try {
+    crashes = src.crashes().slice(-10);
+  } catch {
+    crashes = [];
+  }
   let usage: UsageReport;
   try {
     usage = src.usage();
@@ -85,6 +93,7 @@ export async function collectDiagnostics(src: DiagnosticsSources): Promise<Diagn
     },
     capture: { requested: capture.requested, active: capture.active },
     usage,
+    crashes,
     log,
   };
 }

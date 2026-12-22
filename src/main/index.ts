@@ -53,6 +53,7 @@ import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
 import { createDiagnosticsHandlers } from './ipc/diagnostics-handlers';
 import { collectDiagnostics } from './diagnostics';
+import { createCrashLogger, createCrashReporter, crashLogPath } from './crash-reports';
 import { collectUsage } from '../services/metrics/usage';
 import { createThemeHandlers } from './ipc/theme-handlers';
 import { createThemeService } from './theme-service';
@@ -246,6 +247,16 @@ void app.whenReady().then(() => {
   });
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
+  // Opt-in local crash reports (issue 22). One line per crash in `logs/crashes.log`; nothing is sent anywhere.
+  const crashReporter = createCrashReporter({
+    enabled: () => settings.get().crashReports,
+    logger: createCrashLogger(app.getPath('userData')),
+    version: app.getVersion(),
+    process,
+    app,
+  });
+  crashReporter.install();
+  settings.onChange(() => crashReporter.refresh());
   const modelCache = createModelCacheRepository(database);
   const themeService = createThemeService({
     native: nativeTheme,
@@ -628,6 +639,7 @@ void app.whenReady().then(() => {
             capture: () => capture.getStatus(),
             log: () => readRecentLog(path.join(app.getPath('userData'), 'logs', 'sideglass.log')),
             usage: () => collectUsage(database!, Date.now()),
+            crashes: () => readRecentLog(crashLogPath(app.getPath('userData')), 10),
             now: Date.now,
           }),
         writeClipboard: (text) => clipboard.writeText(text),

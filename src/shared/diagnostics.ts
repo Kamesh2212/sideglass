@@ -25,6 +25,8 @@ export const DiagnosticsReportSchema = z.strictObject({
   capture: z.strictObject({ requested: z.boolean(), active: z.boolean() }),
   /** Issue 22: requests, tokens and latency of the last 7 and 30 days. Numbers and model ids only. */
   usage: UsageReportSchema,
+  /** Issue 22: the last 10 lines of the local crash log (empty unless the user turned crash reports on). */
+  crashes: z.array(z.string().max(300)).max(10),
   /** The last lines of the log, newest last. Codes only. */
   log: z.array(z.string().max(300)).max(50),
 });
@@ -64,6 +66,8 @@ export function formatDiagnostics(r: DiagnosticsReport): string {
     `Capture protection: requested ${r.capture.requested ? 'yes' : 'no'}, active ${r.capture.active ? 'yes' : 'no'}`,
     ...usageLines('last 7 days', r.usage.last7),
     ...usageLines('last 30 days', r.usage.last30),
+    `Crash reports (last ${r.crashes.length}):`,
+    ...(r.crashes.length > 0 ? r.crashes : ['(none)']),
     `Log (last ${r.log.length} lines):`,
     ...(r.log.length > 0 ? r.log : ['(empty)']),
   ];

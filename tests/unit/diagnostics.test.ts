@@ -35,6 +35,7 @@ function sources(over: Partial<DiagnosticsSources> = {}): DiagnosticsSources {
       lastSelfTest: null,
     }),
     log: () => [],
+    crashes: () => [],
     usage: () => ({ last7: emptyWindow(7), last30: emptyWindow(30) }),
     now: () => 1_700_000_100_000,
     ...over,
