@@ -15,6 +15,8 @@ interface SettingsState {
   ready: boolean;
   /** Mouse clicks pass through the window. Not a setting: main keeps it and it is off at every start. */
   clickThrough: boolean;
+  /** Compact mode: the window is only a bar right now. Main decides; the page asks with `setExpanded`. */
+  collapsed: boolean;
   capture: CaptureStatus | null;
   /** The reason the last capture change or test failed. Shown in the Screen capture section. */
   captureError: string | null;
@@ -41,6 +43,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   shortcutError: null,
   ready: false,
   clickThrough: false,
+  collapsed: false,
   capture: null,
   captureError: null,
   testing: false,
@@ -52,11 +55,15 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       api.shortcut.onStatus((shortcuts) => set({ shortcuts })),
       api.capture.onStatus((capture) => set({ capture })),
       api.window.onClickThrough((clickThrough) => set({ clickThrough })),
+      api.window.onCollapsed((collapsed) => set({ collapsed })),
       api.window.onShown(() => void useSettingsStore.getState().refreshCapture()),
     ];
     void useSettingsStore.getState().refreshCapture();
     void api.window.getClickThrough().then((r) => {
       if (r.ok) set({ clickThrough: r.value });
+    });
+    void api.window.getCollapsed().then((r) => {
+      if (r.ok) set({ collapsed: r.value });
     });
     let active = true;
     void Promise.all([api.settings.get(), api.app.info(), api.shortcut.getStatus()]).then(

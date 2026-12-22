@@ -78,6 +78,10 @@ export const contract = {
   'window:hide': { request: z.undefined(), response: z.undefined() },
   'window:minimise': { request: z.undefined(), response: z.undefined() },
   // Click-through is never stored: it is off at every start. The page only shows whether it is on.
+  // Compact mode: the page asks for the full size (a reply started, the window was focused) or the bar (Esc, idle).
+  // Does nothing unless the compact setting is on. `window:get-collapsed` says whether the window is a bar now.
+  'window:set-expanded': { request: z.strictObject({ expanded: z.boolean() }), response: z.undefined() },
+  'window:get-collapsed': { request: z.undefined(), response: z.boolean() },
   'window:get-click-through': { request: z.undefined(), response: z.boolean() },
   'shortcut:get-status': { request: z.undefined(), response: ShortcutStatusesSchema },
   // Fails with `invalid_shortcut`, `shortcut_conflict` (another of ours has it) or `shortcut_unavailable`.
@@ -133,6 +137,8 @@ export const events = {
   // A scroll shortcut was pressed: the page scrolls its answer area.
   'window:scroll': ScrollEventSchema,
   'window:click-through': z.boolean(),
+  // The window became a bar (true) or full size (false).
+  'window:collapsed': z.boolean(),
   'capture:status': CaptureStatusSchema,
   'credentials:changed': CredentialsStatusSchema,
   'history:changed': HistoryStateSchema,
@@ -174,6 +180,9 @@ export interface SideglassApi {
     hide(): Promise<Result<undefined>>;
     minimise(): Promise<Result<undefined>>;
     getClickThrough(): Promise<Result<boolean>>;
+    setExpanded(expanded: boolean): Promise<Result<undefined>>;
+    getCollapsed(): Promise<Result<boolean>>;
+    onCollapsed(listener: (collapsed: boolean) => void): () => void;
     /** Fires when click-through is switched on or off (by its shortcut or the tray). */
     onClickThrough(listener: (on: boolean) => void): () => void;
     /** Fires when the window is shown, so the page can focus its main control. */

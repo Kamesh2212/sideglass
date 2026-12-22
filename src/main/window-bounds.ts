@@ -58,6 +58,29 @@ export function restoreBounds(saved: Rect | null, displays: readonly DisplayLike
   return { x: saved.x, y: saved.y, ...size };
 }
 
+/** Height of the compact bar. The width is kept. */
+export const COMPACT_HEIGHT = 64;
+
+/** The bar for a window: same place and width, bar height. */
+export function barBounds(rect: Rect): Rect {
+  return { ...rect, height: COMPACT_HEIGHT };
+}
+
+/** The full-size window again, from the bar's top edge, moved up if it would run past the bottom of the work area. */
+export function fullBounds(
+  bar: Rect,
+  fullHeight: number,
+  displays: readonly DisplayLike[],
+  primary: DisplayLike,
+): Rect {
+  return clampToWorkArea({ ...bar, height: fullHeight }, displays, primary);
+}
+
+/** What to save as the window bounds: always the full size, also while the window is only a bar. */
+export function boundsToSave(current: Rect, fullHeight: number, isBar: boolean): Rect {
+  return isBar ? { ...current, height: fullHeight } : current;
+}
+
 /** How far a move shortcut moves the window, in pixels. */
 export const MOVE_STEP = 40;
 export type Direction = 'up' | 'down' | 'left' | 'right';

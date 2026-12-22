@@ -48,7 +48,8 @@ import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
 import { onSquirrelEvent } from './squirrel';
 import { HIDDEN_ARG, startLoginItem } from './login-item';
-import { createTray, type TrayHandle } from './tray';
+import { installTestHooks } from './test-hooks';
+import { buildTrayMenuTemplate, createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
 import { createAudioCaptureService } from '../services/audio/audio-capture-service';
@@ -167,19 +168,20 @@ void app.whenReady().then(() => {
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
 
+  const shortcutActions = {
+    toggleWindow: () => windows?.toggle(),
+    toggleClickThrough: () => windows?.toggleClickThrough(),
+    moveUp: () => windows?.move('up'),
+    moveDown: () => windows?.move('down'),
+    moveLeft: () => windows?.move('left'),
+    moveRight: () => windows?.move('right'),
+    scrollUp: () => emit('window:scroll', { direction: 'up' }),
+    scrollDown: () => emit('window:scroll', { direction: 'down' }),
+  };
   const shortcuts = createShortcutManager({
     globalShortcut,
     settings,
-    actions: {
-      toggleWindow: () => windows?.toggle(),
-      toggleClickThrough: () => windows?.toggleClickThrough(),
-      moveUp: () => windows?.move('up'),
-      moveDown: () => windows?.move('down'),
-      moveLeft: () => windows?.move('left'),
-      moveRight: () => windows?.move('right'),
-      scrollUp: () => emit('window:scroll', { direction: 'up' }),
-      scrollDown: () => emit('window:scroll', { direction: 'down' }),
-    },
+    actions: shortcutActions,
     onStatus: (status) => {
       for (const [name, one] of Object.entries(status)) {
         if (!one.registered) log.warn('shortcut', 'register_failed', { name });
@@ -223,6 +225,7 @@ void app.whenReady().then(() => {
     onCreated: (window) => capture.attach(window),
     // Hiding, losing focus or reloading ends any recording and re-registers the shortcut.
     onLoseFocus: () => shortcuts.setRecording(false),
+    onCollapsedChange: (collapsed) => emit('window:collapsed', collapsed),
     onClickThroughChange: (on) => {
       emit('window:click-through', on);
       tray?.refresh();
@@ -262,6 +265,8 @@ void app.whenReady().then(() => {
         hide: () => manager.hide(),
         minimise: () => manager.minimise(),
         isClickThrough: () => manager.isClickThrough(),
+        setExpanded: (expanded) => manager.setExpanded(expanded),
+        isCollapsed: () => manager.isCollapsed(),
       }),
       ...createShortcutHandlers(shortcuts),
       ...createCaptureHandlers(capture),
@@ -318,12 +323,17 @@ void app.whenReady().then(() => {
           resetSettings: () => {
             settings.update({ ...DEFAULT_SETTINGS });
             manager.resetPosition();
-            for (const name of SHORTCUT_NAMES) {
-              try {
-                shortcuts.change(name, DEFAULT_SETTINGS[SHORTCUT_SETTING[name]]);
-              } catch {
-                // Taken by another program: the status line says so.
+            // A default can be held by another of ours until that one has moved back: go round until none changes.
+            for (let pass = 0; pass < SHORTCUT_NAMES.length; pass++) {
+              let failed = 0;
+              for (const name of SHORTCUT_NAMES) {
+                try {
+                  shortcuts.change(name, DEFAULT_SETTINGS[SHORTCUT_SETTING[name]]);
+                } catch {
+                  failed++; // Taken by another program: the status line says so.
+                }
               }
+              if (failed === 0) break;
             }
             try {
               capture.setEnabled(false);
@@ -354,18 +364,20 @@ void app.whenReady().then(() => {
   );
   manager.create();
   shortcuts.start();
-  tray = createTray(
-    { Tray, Menu, icon: nativeImage.createFromPath(assetFile(TRAY_ICON)) },
-    {
-      show: () => manager.show(),
-      openSettings: () => {
-        manager.show();
-        emit('window:open-settings', undefined);
-      },
-      quit: () => app.quit(),
-      isClickThrough: () => manager.isClickThrough(),
-      setClickThrough: (on) => manager.setClickThrough(on),
+  const trayActions = {
+    show: () => manager.show(),
+    openSettings: () => {
+      manager.show();
+      emit('window:open-settings', undefined);
     },
+    quit: () => app.quit(),
+    isClickThrough: () => manager.isClickThrough(),
+    setClickThrough: (on: boolean) => manager.setClickThrough(on),
+  };
+  tray = createTray({ Tray, Menu, icon: nativeImage.createFromPath(assetFile(TRAY_ICON)) }, trayActions);
+  installTestHooks(
+    { isPackaged: app.isPackaged, env: process.env },
+    { shortcutActions: shortcutActions, trayMenu: () => buildTrayMenuTemplate(trayActions) },
   );
   if (showWhenReady) manager.show();
   app.on('will-quit', () => shortcuts.stop());

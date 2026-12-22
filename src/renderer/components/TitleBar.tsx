@@ -1,3 +1,4 @@
+import { useChatStore } from '../stores/chat-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { CaptureChip } from './CaptureChip';
@@ -13,11 +14,33 @@ export function shortKeyLabel(accelerator: string): string {
   return accelerator.replace(/^Control\b/, 'Ctrl').replace('+Control+', '+Ctrl+');
 }
 
-export function TitleBar() {
+export function TitleBar({ slim = false }: { slim?: boolean }) {
   const clickThrough = useSettingsStore((s) => s.clickThrough);
   const clickThroughKey = useSettingsStore((s) => s.shortcuts?.toggleClickThrough.accelerator);
   const view = useViewStore((s) => s.view);
+  const running = useChatStore((s) => s.runningId !== null);
+  const capture = useSettingsStore((s) => s.capture);
   const show = useViewStore((s) => s.show);
+  if (slim) {
+    // The bar: one thin strip (still a drag area) above the composer. The whole window is 64 px high.
+    return (
+      <header
+        data-testid="titlebar"
+        className="titlebar flex h-5 shrink-0 items-center gap-2 overflow-hidden border-b border-neutral-200 bg-neutral-50 px-2 text-xs select-none dark:border-neutral-700 dark:bg-neutral-800"
+      >
+        <span className="font-semibold">Sideglass</span>
+        <span data-testid="compact-status" role="status" className="min-w-0 flex-1 truncate">
+          {running ? 'Replying�' : 'Ready'}
+        </span>
+        {clickThrough && (
+          <span data-testid="click-through-marker" className="font-medium text-amber-800 dark:text-amber-200">
+            Click-through on{clickThroughKey ? ` (${shortKeyLabel(clickThroughKey)})` : ''}
+          </span>
+        )}
+        {capture?.active && <span>Capture: hidden</span>}
+      </header>
+    );
+  }
   return (
     <header
       data-testid="titlebar"

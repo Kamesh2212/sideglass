@@ -33,6 +33,9 @@ const api: SideglassApi = {
   window: {
     hide: () => invoke('window:hide', undefined),
     minimise: () => invoke('window:minimise', undefined),
+    setExpanded: (expanded) => invoke('window:set-expanded', { expanded }),
+    getCollapsed: () => invoke('window:get-collapsed', undefined),
+    onCollapsed: (listener) => subscribe('window:collapsed', listener),
     getClickThrough: () => invoke('window:get-click-through', undefined),
     onClickThrough: (listener) => subscribe('window:click-through', listener),
     onShown: (listener) => subscribe('window:shown', () => listener()),

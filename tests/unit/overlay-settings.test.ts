@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installTestHooks } from '../../src/main/test-hooks';
+import { parseShortcut, SHORTCUT_NAMES, SHORTCUT_SETTING } from '../../src/shared/shortcut';
 import { createSettingsRepository } from '../../src/services/storage/settings-repository';
 import { openDatabase } from '../../src/services/storage/database';
 import {
@@ -70,5 +72,28 @@ describe('opacity in the repository', () => {
     expect(repo.update({ opacity: 45 }).opacity).toBe(45);
     const again = createSettingsRepository(db, { now: () => 1, onInvalid: () => undefined });
     expect(again.getAll().opacity).toBe(45);
+  });
+});
+
+describe('settings reset and test hooks (issue 23)', () => {
+  it('the default settings are a valid patch, so Clear all data can write them all back', () => {
+    expect(SettingsPatchSchema.safeParse({ ...DEFAULT_SETTINGS }).success).toBe(true);
+  });
+
+  it('every shortcut has its own setting and a distinct default', () => {
+    const defaults = SHORTCUT_NAMES.map((n) => DEFAULT_SETTINGS[SHORTCUT_SETTING[n]]);
+    expect(new Set(defaults).size).toBe(SHORTCUT_NAMES.length);
+    for (const accelerator of defaults) expect(parseShortcut(accelerator)).toBe(accelerator);
+    expect(DEFAULT_SETTINGS.clickThroughShortcut).toBe('Control+Shift+Space');
+  });
+
+  it('test hooks install only in an unpackaged build that asks for them', () => {
+    const hooks = { shortcutActions: {}, trayMenu: () => [] };
+    const target: Record<string, unknown> = {};
+    expect(installTestHooks({ isPackaged: true, env: { SIDEGLASS_TEST_HOOKS: '1' } }, hooks, target)).toBe(false);
+    expect(installTestHooks({ isPackaged: false, env: {} }, hooks, target)).toBe(false);
+    expect(target.__sideglassTest).toBeUndefined();
+    expect(installTestHooks({ isPackaged: false, env: { SIDEGLASS_TEST_HOOKS: '1' } }, hooks, target)).toBe(true);
+    expect(target.__sideglassTest).toBe(hooks);
   });
 });

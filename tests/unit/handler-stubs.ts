@@ -22,6 +22,8 @@ export const otherHandlerStubs: Pick<
   | 'window:hide'
   | 'window:minimise'
   | 'window:get-click-through'
+  | 'window:set-expanded'
+  | 'window:get-collapsed'
   | 'shortcut:get-status'
   | 'shortcut:change'
   | 'shortcut:set-recording'
@@ -54,6 +56,8 @@ export const otherHandlerStubs: Pick<
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
   'window:get-click-through': () => false,
+  'window:set-expanded': () => undefined,
+  'window:get-collapsed': () => false,
   'shortcut:get-status': () => shortcutStatuses,
   'shortcut:change': () => shortcutStatuses,
   'shortcut:set-recording': () => undefined,

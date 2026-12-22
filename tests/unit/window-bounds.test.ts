@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  barBounds,
+  boundsToSave,
   clampToWorkArea,
+  COMPACT_HEIGHT,
+  fullBounds,
   MOVE_STEP,
   moveBounds,
   restoreBounds,
@@ -145,5 +149,30 @@ describe('moving by keyboard (issue 23)', () => {
     expect(clampToWorkArea(off, [primary], primary)).toEqual({ ...off, x: 0 });
     expect(moveBounds(off, 'up', [primary], primary)).toEqual({ ...off, x: 0, y: 60 });
     expect(clampToWorkArea(rect, [primary], primary)).toEqual({ ...rect, y: 160 });
+  });
+});
+
+describe('compact bar geometry (issue 23)', () => {
+  const area = { x: 0, y: 0, width: 1000, height: 800 };
+  const primary = { workArea: area };
+  const full = { x: 100, y: 100, width: 420, height: 640 };
+
+  it('the bar keeps place and width and is 64 px high', () => {
+    expect(COMPACT_HEIGHT).toBe(64);
+    expect(barBounds(full)).toEqual({ x: 100, y: 100, width: 420, height: 64 });
+  });
+
+  it('growing back restores the full height from the same top edge', () => {
+    expect(fullBounds(barBounds(full), 640, [primary], primary)).toEqual(full);
+  });
+
+  it('growing back near the bottom moves the window up so it stays in the work area', () => {
+    const lowBar = { x: 100, y: 700, width: 420, height: 64 };
+    expect(fullBounds(lowBar, 640, [primary], primary)).toEqual({ x: 100, y: 160, width: 420, height: 640 });
+  });
+
+  it('the saved bounds always carry the full height', () => {
+    expect(boundsToSave(barBounds(full), 640, true)).toEqual(full);
+    expect(boundsToSave({ ...full, height: 500 }, 640, false)).toEqual({ ...full, height: 500 });
   });
 });

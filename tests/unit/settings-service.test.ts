@@ -157,6 +157,7 @@ describe('emitter', () => {
       'shortcut:status',
       'window:scroll',
       'window:click-through',
+      'window:collapsed',
       'capture:status',
       'credentials:changed',
       'history:changed',
