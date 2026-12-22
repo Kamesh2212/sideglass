@@ -218,6 +218,41 @@ type AIStreamEvent =
 One active request per conversation. Quitting aborts requests and saves partial text. Replies render as Markdown with
 raw HTML disabled, no remote images, and links opened in the browser only for `https:`.
 
+### 10a. Screen context (issue 18)
+
+User-approved screenshots and image upload, sent with a question to a vision model. Off by default (`screenContext`);
+while off, the buttons are hidden, the `askScreen` shortcut does nothing and every `screen:*` call and every `imageId`
+is refused with `screen_context_off`.
+
+- **Capture** runs in main (`src/main/screen-electron.ts`): `desktopCapturer.getSources({ types: ['screen','window'] })`,
+  thumbnails made in main, no renderer media permission. A capture is at most 2560 px on the long side. The app window
+  is hidden for the capture (`hideForCapture` / `restoreAfterCapture`) unless capture protection already excludes it;
+  its own window is not listed in the picker.
+- **Held in memory only** (`image-store.ts`): id to PNG/JPEG bytes, 5 minute lifetime, at most 4 images, removed when
+  sent (`take`), discarded on Cancel or clear-all. Never written to disk, the database or the log. The page gets a
+  JPEG preview (at most 1280 px) as a data URL; CSP stays `img-src 'self' data:`.
+- **Upload**: `dialog.showOpenDialog` in main, PNG/JPEG only by magic bytes, at most 10 MB (a larger file is not read).
+- **To the provider**: re-encoded as JPEG quality 85 with `nativeImage` and fitted to a long side of 1568 px
+  (Anthropic) or 2048 px (OpenAI) by `prepareForProvider`; base64 in an image part before the text
+  (`input_image` with `detail: "high"` for OpenAI Responses; an `image` block with a base64 source for Anthropic).
+- **Stored text**: the user message gets the text plus the marker `[image attached]`; an answer's `question` the same.
+  A retry or regenerate of such a message fails with `image_not_available` (the image was used up and is not kept).
+- **Prompts**: `chat@3` and `answer@3` add a note that the image is user-provided and untrusted; without an image the
+  text is the same as `@2`.
+- **Header chip** `screen-chip`: "Capturing screen...", "Screen captured" (preview open), "Sending image" (until the
+  reply has ended).
+- **Test hook** (unpackaged build with `SIDEGLASS_TEST_HOOKS=1`): `__sideglassTest.screen` names a PNG that stands in
+  for the screen, a file for the upload dialog, and a capture delay.
+
+Provider limits, checked 2026-12-22:
+
+- Anthropic ([vision](https://platform.claude.com/docs/en/build-with-claude/vision)): JPEG, PNG, GIF, WebP; at most
+  8000 x 8000 px and 10 MB per image (base64) on the Claude API; standard tier models scale anything above 1568 px on
+  the long side (the newest models take 2576 px); 100 images per request on 200k-context models. Images before text work best.
+- OpenAI ([images and vision](https://developers.openai.com/api/docs/guides/images-vision?api-mode=responses)): an
+  `input_image` part with `image_url` as a data URL and `detail` (`high` fits 2048 x 2048); PNG, JPEG, WEBP and
+  non-animated GIF; 512 MB per request and 1,500 images; no separate per-image byte limit is stated.
+
 ## 12. Security checklist
 - `contextIsolation`, `sandbox` and `webSecurity` on; `nodeIntegration` off; no `webview`
 - CSP: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';
