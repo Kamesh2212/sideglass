@@ -17,11 +17,10 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-(none)
+- 19: background Agent subagent (worktree, Sonnet) — start_session refused on event turns. Brief `.claude/briefs/19.md`.
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-19 Meeting summaries and follow-ups
 20 Knowledge base
 21 Search, themes and diagnostics
 22 Metrics, hardening and milestone 3 acceptance
