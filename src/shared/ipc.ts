@@ -98,6 +98,15 @@ import {
   type SessionSegmentEvent,
   type SessionWithSegments,
 } from './sessions';
+import {
+  NotesRecordSchema,
+  NotesSessionRequestSchema,
+  NotesStateSchema,
+  NotesUpdateRequestSchema,
+  type NotesRecord,
+  type NotesState,
+  type NotesUpdateRequest,
+} from './notes';
 import type { Result } from './errors';
 import { HistoryStateSchema, type HistoryState } from './history';
 import { ProviderIdSchema, type ProviderId } from './providers';
@@ -205,6 +214,16 @@ export const contract = {
   'sessions:delete': { request: SessionsIdRequestSchema, response: z.null() },
   // The save dialog and the file write happen in main; the content never reaches the page.
   'sessions:export': { request: SessionsExportRequestSchema, response: ExportResultSchema },
+  // Meeting notes (issue 19). One job per session. `generate` and `draft` return the running state at once; progress
+  // arrives as `notes:state` and the saved result as `notes:updated`. Fail with `not_found`, `invalid_request` (nothing
+  // to summarise), `busy` (a job already runs) or `history_locked`; a failing AI call ends the job as `failed`.
+  'notes:generate': { request: NotesSessionRequestSchema, response: NotesStateSchema },
+  'notes:draft': { request: NotesSessionRequestSchema, response: NotesStateSchema },
+  'notes:stop': { request: NotesSessionRequestSchema, response: NotesStateSchema },
+  // Null when the session has no notes.
+  'notes:get': { request: NotesSessionRequestSchema, response: NotesRecordSchema.nullable() },
+  // The user's edits of the notes or the draft. Saved encrypted; the notes count as edited from then on.
+  'notes:update': { request: NotesUpdateRequestSchema, response: NotesRecordSchema },
   // Question detection (issue 15). Fails with `history_locked` while the history cannot be read.
   'detection:list': {
     request: z.strictObject({ sessionId: z.string().min(1).max(100) }),
@@ -272,6 +291,10 @@ export const events = {
   'sessions:segment': SessionSegmentEventSchema,
   // The line being spoken; empty text clears it. Never stored.
   'sessions:partial': SessionPartialSchema,
+  // The progress of a notes job: running with its step, idle when it ended or was stopped, or failed with a code.
+  'notes:state': NotesStateSchema,
+  // The notes or the draft of a session were saved by a job.
+  'notes:updated': NotesRecordSchema,
   // A question or request was detected in the running session and stored.
   'detection:event': DetectedEventSchema,
   // An answer was stored and its request is starting (by the user, or automatically for a detected question).
@@ -412,6 +435,15 @@ export interface SideglassApi {
     dismiss(id: string): Promise<Result<DetectedEvent>>;
     model(): Promise<Result<ResponseOf<'detection:model'>>>;
     onEvent(listener: (event: DetectedEvent) => void): () => void;
+  };
+  notes: {
+    generate(sessionId: string): Promise<Result<NotesState>>;
+    draft(sessionId: string): Promise<Result<NotesState>>;
+    stop(sessionId: string): Promise<Result<NotesState>>;
+    get(sessionId: string): Promise<Result<NotesRecord | null>>;
+    update(request: NotesUpdateRequest): Promise<Result<NotesRecord>>;
+    onState(listener: (state: NotesState) => void): () => void;
+    onUpdated(listener: (record: NotesRecord) => void): () => void;
   };
   answers: {
     start(request: AnswersStartRequest): Promise<Result<AnswerResponse>>;

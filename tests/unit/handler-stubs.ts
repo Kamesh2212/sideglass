@@ -75,6 +75,11 @@ export const otherHandlerStubs: Pick<
   | 'answers:refine'
   | 'answers:stop'
   | 'answers:list'
+  | 'notes:generate'
+  | 'notes:draft'
+  | 'notes:stop'
+  | 'notes:get'
+  | 'notes:update'
   | 'modes:list'
   | 'modes:create'
   | 'modes:update'
@@ -156,6 +161,19 @@ export const otherHandlerStubs: Pick<
   },
   'answers:stop': () => null,
   'answers:list': () => [],
+  'notes:generate': () => {
+    throw new Error('not used in this test');
+  },
+  'notes:draft': () => {
+    throw new Error('not used in this test');
+  },
+  'notes:stop': () => {
+    throw new Error('not used in this test');
+  },
+  'notes:get': () => null,
+  'notes:update': () => {
+    throw new Error('not used in this test');
+  },
   'modes:list': () => [],
   'modes:create': () => {
     throw new Error('not used in this test');

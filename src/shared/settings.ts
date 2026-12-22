@@ -77,6 +77,8 @@ export const settingSchemas = {
   screenContext: z.boolean(),
   /** The shortcut that captures the screen under the window and opens the preview. */
   askScreenShortcut: shortcutText,
+  /** Meeting notes (issue 19): write the notes when the user stops a session. Off by default: nothing is sent unasked. */
+  summarizeOnStop: z.boolean(),
 } as const;
 
 export type Settings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> };
@@ -114,6 +116,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   selectedModeId: DEFAULT_MODE_ID,
   screenContext: false,
   askScreenShortcut: 'Control+Alt+S',
+  summarizeOnStop: false,
 });
 
 export const SettingsSchema = z.strictObject(settingSchemas);
@@ -151,6 +154,7 @@ export const SettingsPatchSchema = z
     contextSeconds: settingSchemas.contextSeconds.optional(),
     selectedModeId: settingSchemas.selectedModeId.optional(),
     screenContext: settingSchemas.screenContext.optional(),
+    summarizeOnStop: settingSchemas.summarizeOnStop.optional(),
     askScreenShortcut: settingSchemas.askScreenShortcut.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
@@ -179,6 +183,7 @@ export const RendererSettingsPatchSchema = z
     contextSeconds: settingSchemas.contextSeconds.optional(),
     selectedModeId: settingSchemas.selectedModeId.optional(),
     screenContext: settingSchemas.screenContext.optional(),
+    summarizeOnStop: settingSchemas.summarizeOnStop.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

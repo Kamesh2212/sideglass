@@ -222,4 +222,22 @@ export const MIGRATIONS: readonly Migration[] = [
       for (const row of BUILTINS) seed.run(...row);
     },
   },
+  {
+    version: 9,
+    name: 'session_notes',
+    up(db) {
+      // One row per session (issue 19). The notes and the draft are encrypted; `edited` is 1 once the user changed either.
+      db.exec(`CREATE TABLE session_notes (
+        session_id TEXT PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+        notes_json BLOB NOT NULL,
+        draft BLOB,
+        prompt_version TEXT NOT NULL,
+        provider TEXT,
+        model TEXT,
+        edited INTEGER NOT NULL CHECK (edited IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      ) STRICT`);
+    },
+  },
 ];

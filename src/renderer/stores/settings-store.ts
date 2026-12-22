@@ -44,6 +44,7 @@ interface SettingsState {
       | 'detectionModel'
       | 'autoAnswer'
       | 'contextSeconds'
+      | 'summarizeOnStop'
     >,
   ): Promise<void>;
   /** Screen context (issue 18): screenshots and image upload. */

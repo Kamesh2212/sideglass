@@ -6,6 +6,7 @@ import { ScreenDialogs } from '../components/ScreenDialogs';
 import { TitleBar } from '../components/TitleBar';
 import { useCompactBehaviour } from '../lib/use-compact-behaviour';
 import { useChatStore } from '../stores/chat-store';
+import { useNotesStore } from '../stores/notes-store';
 import { useAnswersStore } from '../stores/answers-store';
 import { useModesStore } from '../stores/modes-store';
 import { useDetectionStore } from '../stores/detection-store';
@@ -40,6 +41,7 @@ export function App() {
   // Detected questions arrive as events, also while another view is open.
   useEffect(() => useDetectionStore.getState().init(), []);
   useEffect(() => useAnswersStore.getState().init(), []);
+  useEffect(() => useNotesStore.getState().init(), []);
 
   useEffect(() => useModesStore.getState().init(), []);
   useEffect(() => useScreenStore.getState().init(), []);

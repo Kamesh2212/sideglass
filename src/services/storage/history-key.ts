@@ -150,6 +150,7 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
     try {
       db.exec('BEGIN IMMEDIATE');
       try {
+        db.exec('DELETE FROM session_notes');
         db.exec('DELETE FROM ai_responses');
         db.exec('DELETE FROM detected_events');
         db.exec('DELETE FROM transcript_segments');

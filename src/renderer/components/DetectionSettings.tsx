@@ -188,6 +188,24 @@ export function DetectionSettings() {
           </span>
         </span>
       </label>
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="summarize-on-stop"
+          className={switchClass}
+          checked={settings?.summarizeOnStop ?? false}
+          disabled={!settings}
+          onChange={(e) => void update({ summarizeOnStop: e.target.checked })}
+        />
+        <span>
+          <span className="block text-sm font-medium">Write meeting notes when a session stops</span>
+          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+            The transcript is sent to your chat model to write a summary, decisions and action items. Off: use the
+            Summarize button on a session.
+          </span>
+        </span>
+      </label>
       <div>
         <label htmlFor="context-seconds" className="flex items-center justify-between text-sm font-medium">
           <span>Conversation sent with a question</span>

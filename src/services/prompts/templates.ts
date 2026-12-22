@@ -45,7 +45,7 @@ const DETAIL_TEXT: Record<Mode['detail'], string> = {
   detailed: 'Detail: detailed. Explain the reasoning and the trade-offs.',
 };
 
-const TONE_TEXT: Record<Mode['tone'], string> = {
+export const TONE_TEXT: Record<Mode['tone'], string> = {
   natural: 'Tone: natural. Use a conversational voice.',
   professional: 'Tone: professional. Use a polished, professional voice.',
   technical: 'Tone: technical. Use precise technical language and assume a technical reader.',

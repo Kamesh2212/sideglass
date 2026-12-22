@@ -121,6 +121,15 @@ const api: SideglassApi = {
     model: () => invoke('detection:model', undefined),
     onEvent: (listener) => subscribe('detection:event', listener),
   },
+  notes: {
+    generate: (sessionId) => invoke('notes:generate', { sessionId }),
+    draft: (sessionId) => invoke('notes:draft', { sessionId }),
+    stop: (sessionId) => invoke('notes:stop', { sessionId }),
+    get: (sessionId) => invoke('notes:get', { sessionId }),
+    update: (request) => invoke('notes:update', request),
+    onState: (listener) => subscribe('notes:state', listener),
+    onUpdated: (listener) => subscribe('notes:updated', listener),
+  },
   answers: {
     start: (request) => invoke('answers:start', request),
     refine: (request) => invoke('answers:refine', request),
