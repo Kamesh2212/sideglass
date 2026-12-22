@@ -18,6 +18,11 @@ import { TranscriptionError, type ProviderSegment, type TranscriptionProvider } 
  *   transcription models are announced to shut down on 2027-02-26.
  * - Turn detection: `server_vad` is in the session schema; the docs have no example that uses it with `gpt-transcribe`
  *   (UNVERIFIED against the live service). If the server refuses it, change `TURN_DETECTION` only.
+ * - Reconnect: after a drop, 3 attempts after 0.5 s, 1 s and 2 s; frames wait in a 5 s queue (oldest dropped and counted).
+ *   Text heard in an item that never completed is promoted to a final, so nothing spoken before the drop is lost.
+ *   401 (or an `invalid_api_key` error event) is `transcription_auth` and is never retried; 429 (or
+ *   `rate_limit_exceeded`) is `transcription_rate_limited`. The docs do not describe either; the 401/429 handshake
+ *   statuses are the HTTP standard, the two event codes are UNVERIFIED and anything else in an `error` event is ignored.
  * - Server events used: `conversation.item.input_audio_transcription.delta` ({item_id, delta}), `.completed`
  *   ({item_id, transcript}), `.failed` ({item_id}), `error` ({error: {type, code, message}}). Turns from different items
  *   are matched by `item_id`, never by arrival order.
@@ -39,6 +44,8 @@ export const FRAMES_PER_APPEND = 5;
 export const MAX_QUEUED_FRAMES = 250;
 const FLUSH_AFTER_MS = 100;
 const MAX_MESSAGE_BYTES = 1_000_000;
+/** Waits before reconnect attempts 1, 2 and 3 after a drop. */
+export const RECONNECT_BACKOFF_MS: readonly number[] = [500, 1000, 2000];
 
 /** The part of a WebSocket the adapter uses, so tests can drive it without a network. */
 export interface RealtimeSocket {
@@ -87,6 +94,8 @@ export interface OpenAIRealtimeOptions {
   allowLocalTest: boolean;
   model?: string;
   createSocket?: SocketFactory;
+  /** Waits before each reconnect attempt; the number of entries is the number of attempts. */
+  backoffMs?: readonly number[];
 }
 
 function toSamples(frames: AudioFrame[]): Int16Array {
@@ -108,32 +117,29 @@ function toBase64(samples: Int16Array): string {
 const asString = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): TranscriptionProvider {
   const createSocket = options.createSocket ?? createWsSocket;
+  const backoff = options.backoffMs ?? RECONNECT_BACKOFF_MS;
   const segmentListeners = new Set<(segment: ProviderSegment) => void>();
   const errorListeners = new Set<(error: TranscriptionError) => void>();
   const text = new Map<string, string>();
   const speakers = new Map<string, string>();
   const pending: AudioFrame[] = [];
-  const resampler = new Resampler16to24();
+  let resampler = new Resampler16to24();
   let socket: RealtimeSocket | null = null;
   let ready = false;
   let closed = false;
-  let dropped = 0;
-  let timer: ReturnType<typeof setTimeout> | null = null;
   let errored = false;
+  let dropped = 0;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   const emitSegment = (segment: ProviderSegment): void => {
     for (const listener of [...segmentListeners]) listener(segment);
   };
-  function giveUp(code: TranscriptionError['code']): void {
-    if (closed || errored) return;
-    errored = true;
-    cleanup();
-    for (const listener of [...errorListeners]) listener(new TranscriptionError(code));
-  }
-  function cleanup(): void {
+
+  function dropSocket(): void {
     ready = false;
-    if (timer) clearTimeout(timer);
-    timer = null;
+    if (flushTimer) clearTimeout(flushTimer);
+    flushTimer = null;
     const old = socket;
     socket = null;
     try {
@@ -141,7 +147,16 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
     } catch {
       // Already closed.
     }
+  }
+
+  function giveUp(code: TranscriptionError['code']): void {
+    if (closed || errored) return;
+    errored = true;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    dropSocket();
     pending.length = 0;
+    for (const listener of [...errorListeners]) listener(new TranscriptionError(code));
   }
 
   function flush(all: boolean): void {
@@ -151,12 +166,12 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
       const audio = toBase64(resampler.process(toSamples(batch)));
       socket.send(JSON.stringify({ type: 'input_audio_buffer.append', audio }));
     }
-    if (pending.length > 0 && !timer) {
-      timer = setTimeout(() => {
-        timer = null;
+    if (pending.length > 0 && !flushTimer) {
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
         flush(true);
       }, FLUSH_AFTER_MS);
-      timer.unref?.();
+      flushTimer.unref?.();
     }
   }
 
@@ -201,13 +216,22 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
         if (id && speaker && speaker.length <= 64) speakers.set(id, speaker);
         return;
       }
+      case 'error': {
+        const code = asString((event.error as { code?: unknown } | undefined)?.code);
+        if (code === 'invalid_api_key') giveUp('transcription_auth');
+        else if (code === 'rate_limit_exceeded') giveUp('transcription_rate_limited');
+        return; // Other errors leave the session open, as the docs say.
+      }
       default:
         return;
     }
   }
 
-  async function connect(): Promise<void> {
-    if (socket || closed) throw new TranscriptionError('transcription_failed');
+  const failureCode = (status: number): TranscriptionError['code'] =>
+    status === 401 ? 'transcription_auth' : status === 429 ? 'transcription_rate_limited' : 'transcription_failed';
+
+  /** Opens one socket and resolves when it is open and configured. Rejects with a `TranscriptionError`. */
+  async function openSocket(): Promise<void> {
     assertAllowedRealtimeUrl(options.url, { allowLocalTest: options.allowLocalTest });
     let key: string;
     try {
@@ -220,8 +244,26 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
       const self = createSocket(options.url, { Authorization: `Bearer ${key}` });
       socket = self;
       let opened = false;
+      let status = 0;
+      const fail = (): void => {
+        if (socket === self) dropSocket();
+        reject(new TranscriptionError(failureCode(status)));
+      };
+      self.onRejected((code) => {
+        status = code;
+        fail();
+      });
+      self.onError(() => {
+        if (!opened) fail();
+      });
+      self.onMessage((raw) => handle(self, raw));
+      self.onClose(() => {
+        if (!opened) fail();
+        else if (socket === self && !closed) onDrop();
+      });
       self.onOpen(() => {
         opened = true;
+        resampler = new Resampler16to24(); // A new stream: no sample from the old one belongs at its start.
         self.send(
           JSON.stringify({
             type: 'session.update',
@@ -241,20 +283,47 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
         flush(false);
         resolve();
       });
-      self.onMessage((raw) => handle(self, raw));
-      self.onRejected(() => reject(new TranscriptionError('transcription_failed')));
-      self.onError(() => {
-        if (!opened) reject(new TranscriptionError('transcription_failed'));
-      });
-      self.onClose(() => {
-        if (!opened) reject(new TranscriptionError('transcription_failed'));
-        else if (socket === self) giveUp('transcription_disconnected');
-      });
     });
   }
 
+  /** The connection ended after it had worked: keep what was heard, then try again. */
+  function onDrop(): void {
+    dropSocket();
+    for (const [id, heard] of text) {
+      const speaker = speakers.get(id);
+      emitSegment({ id, text: heard, isFinal: true, ...(speaker ? { speaker } : {}) });
+    }
+    text.clear();
+    speakers.clear();
+    reconnect(0, null);
+  }
+
+  function reconnect(attempt: number, last: TranscriptionError['code'] | null): void {
+    if (closed || errored) return;
+    if (attempt >= backoff.length) {
+      giveUp(last === 'transcription_rate_limited' ? last : 'transcription_disconnected');
+      return;
+    }
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (closed || errored) return;
+      openSocket().then(
+        () => undefined,
+        (error: unknown) => {
+          const code = error instanceof TranscriptionError ? error.code : 'transcription_failed';
+          if (code === 'transcription_auth') giveUp(code);
+          else reconnect(attempt + 1, code);
+        },
+      );
+    }, backoff[attempt]);
+    reconnectTimer.unref?.();
+  }
+
   return {
-    connect,
+    async connect() {
+      if (socket || closed || errored) throw new TranscriptionError('transcription_failed');
+      await openSocket();
+    },
     sendAudio(frame) {
       if (closed || errored) return;
       pending.push(frame);
@@ -274,7 +343,10 @@ export function createOpenAIRealtimeProvider(options: OpenAIRealtimeOptions): Tr
     },
     async close() {
       closed = true;
-      cleanup();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      dropSocket();
+      pending.length = 0;
       text.clear();
       speakers.clear();
       segmentListeners.clear();
