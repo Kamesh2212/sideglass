@@ -178,3 +178,25 @@ test('listing microphones works without starting anything and leaves no window',
   for (const device of list.value) expect(device.label.length).toBeGreaterThan(0);
   await expect.poll(windowCount).toBe(1);
 });
+
+test('the capture window is sandboxed and exposes only its three bridge functions', async () => {
+  await launch();
+  expect(await start('microphone')).toMatchObject({ ok: true });
+  const capture = app.windows().find((w) => w !== page)!;
+  const seen = await capture.evaluate(() => ({
+    require: typeof (globalThis as Record<string, unknown>).require,
+    process: typeof (globalThis as Record<string, unknown>).process,
+    sideglass: typeof (window as unknown as Record<string, unknown>).sideglass,
+    bridge: Object.keys((window as unknown as { audioBridge: object }).audioBridge).sort(),
+    url: location.href,
+  }));
+  expect(seen).toEqual({
+    require: 'undefined',
+    process: 'undefined',
+    sideglass: 'undefined',
+    bridge: ['onCommand', 'sendEvent', 'sendFrame'],
+    url: 'app://sideglass/index.html',
+  });
+  const visible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()));
+  expect(visible.filter(Boolean).length).toBe(1); // Only the main window is ever shown.
+});

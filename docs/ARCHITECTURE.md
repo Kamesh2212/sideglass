@@ -46,6 +46,14 @@ Renderer (sandboxed, no Node)        Main process
 ```
 One window in V1. Settings is a view inside it, not a second window.
 
+Audio capture (issue 12) adds a second, hidden window with no UI: `src/capture/` (own page, own sandboxed preload, no
+React). Main creates it on the first `audio:start` and destroys it when no source is running. It captures the
+microphone (`getUserMedia`) and system audio (`getDisplayMedia`, answered by `setDisplayMediaRequestHandler` with
+`audio: 'loopback'`), and an AudioWorklet turns both into 16 kHz mono PCM16 frames of 320 samples (640 bytes, 20 ms).
+Frames go to main over one channel (`audio-capture:frame`), are checked by `parseFrame` and reach
+`AudioCaptureService` (`src/services/audio/`), which keeps a bounded queue per source (250 frames) and counts dropped
+frames. No audio is stored or logged. Measurements: `docs/audio-feasibility.md`.
+
 ## 5. Folders
 ```
 src/
@@ -91,6 +99,7 @@ derive their types from it, so a mismatch fails the build.
 | models | `models:list` |
 | history | `history:status`, `history:clear` (state of the key that protects conversations) |
 | chat | `chat:send`, `chat:stop`, `chat:retry` |
+| audio | `audio:listMicrophones`, `audio:start`, `audio:stop`, `audio:status`; event `audio:status` |
 | conversations | `conversations:list`, `:get`, `:rename`, `:delete`, `:delete-all`, `:export` |
 | app | `app:info`, `app:clear-data` |
 
@@ -184,7 +193,11 @@ raw HTML disabled, no remote images, and links opened in the browser only for `h
 - `contextIsolation`, `sandbox` and `webSecurity` on; `nodeIntegration` off; no `webview`
 - CSP: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';
   connect-src 'none'; base-uri 'none'; form-action 'none'`. The dev server gets a looser policy in development only
-- Navigation, new windows and every permission request denied
+- Navigation, new windows and every permission request denied. One exception: the hidden capture window (its own
+  `partition: 'capture'` session) may get the microphone and display capture while main has an `audio:start` pending
+  (`capture-permissions.ts`). The main window never gets them, and `--use-fake-ui-for-media-stream` must not be used in
+  tests that check this: it answers the prompt itself and skips Electron's handlers
+- The capture window's CSP is the app CSP plus `worker-src 'self'` (the bundled AudioWorklet module, never `blob:`)
 - Fuses when packaged: no run-as-node, no `NODE_OPTIONS`, no inspector arguments, asar integrity on, only load from asar
 - Logs: time, area, error code. Never keys, prompts, replies, titles or request bodies. Rotated at 1 MB, 3 files
 - No telemetry. Network traffic goes only to the two AI providers

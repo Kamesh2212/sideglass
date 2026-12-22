@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { FRAME_MS, type AudioFrame, type AudioSource } from '../shared/audio';
+import { FRAME_MS, SAMPLE_RATE, type AudioFrame, type AudioSource } from '../shared/audio';
 import type { AudioCaptureService } from '../services/audio/audio-capture-service';
 
 /** Name of the variable that turns the probe on. Used by the feasibility measurements and the e2e tests only. */
@@ -20,6 +20,8 @@ interface SourceStats {
   /** Largest gap between the timestamps of two consecutive frames, in ms. */
   maxTimestampStep: number;
   lastT: number | null;
+  /** Sum over frames of the estimated amplitude of a 440 Hz sine (the test tone), so a run can show the tone arrived. */
+  toneAmpSum: number;
 }
 
 const emptyStats = (): SourceStats => ({
@@ -34,14 +36,38 @@ const emptyStats = (): SourceStats => ({
   latencies: [],
   maxTimestampStep: 0,
   lastT: null,
+  toneAmpSum: 0,
 });
 
 export interface ProbeOptions {
   isPackaged: boolean;
   env: NodeJS.ProcessEnv;
   audio: AudioCaptureService;
-  getMetrics: () => { type: string; cpu: { percentCPUUsage: number }; memory: { workingSetSize: number } }[];
+  getMetrics: () => {
+    pid: number;
+    type: string;
+    name?: string;
+    cpu: { percentCPUUsage: number };
+    memory: { workingSetSize: number };
+  }[];
   intervalMs?: number;
+}
+
+const TONE_HZ = 440;
+const TONE_COEFF = 2 * Math.cos((2 * Math.PI * TONE_HZ) / SAMPLE_RATE);
+
+/** Goertzel: estimated amplitude (0..32768) of a 440 Hz sine in one frame of 16-bit samples. */
+function toneAmplitude(view: DataView): number {
+  const n = view.byteLength / 2;
+  let s1 = 0;
+  let s2 = 0;
+  for (let i = 0; i < n; i++) {
+    const s0 = view.getInt16(i * 2, true) + TONE_COEFF * s1 - s2;
+    s2 = s1;
+    s1 = s0;
+  }
+  const power = s1 * s1 + s2 * s2 - TONE_COEFF * s1 * s2;
+  return (2 * Math.sqrt(Math.max(power, 0))) / n;
 }
 
 function percentile(values: number[], p: number): number {
@@ -59,7 +85,10 @@ export function startAudioProbe(options: ProbeOptions): (() => void) | null {
   const file = options.env[PROBE_ENV];
   if (options.isPackaged || !file) return null;
   const stats: Record<AudioSource, SourceStats> = { microphone: emptyStats(), system: emptyStats() };
-  const metrics: { at: number; processes: { type: string; cpu: number; memoryKb: number }[] }[] = [];
+  const metrics: {
+    at: number;
+    processes: { pid: number; type: string; name: string; cpu: number; memoryKb: number }[];
+  }[] = [];
   const stopFrames = options.audio.onFrame((frame: AudioFrame) => {
     const s = stats[frame.source];
     const now = Date.now();
@@ -72,6 +101,7 @@ export function startAudioProbe(options: ProbeOptions): (() => void) | null {
     if (s.lastT !== null) s.maxTimestampStep = Math.max(s.maxTimestampStep, frame.t - s.lastT);
     s.lastT = frame.t;
     const view = new DataView(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength);
+    s.toneAmpSum += toneAmplitude(view);
     for (let i = 0; i < frame.data.byteLength; i += 2) {
       const value = view.getInt16(i, true);
       const abs = Math.abs(value);
@@ -95,6 +125,7 @@ export function startAudioProbe(options: ProbeOptions): (() => void) | null {
             latencyMsP95: percentile(s.latencies, 0.95),
             latencyMsMax: s.latencyMax,
             maxTimestampStepMs: s.maxTimestampStep,
+            tone440Amp: s.frames ? s.toneAmpSum / s.frames : 0,
             frameMs: FRAME_MS,
           },
         ];
@@ -109,9 +140,13 @@ export function startAudioProbe(options: ProbeOptions): (() => void) | null {
   const timer = setInterval(() => {
     metrics.push({
       at: Date.now(),
-      processes: options
-        .getMetrics()
-        .map((m) => ({ type: m.type, cpu: m.cpu.percentCPUUsage, memoryKb: m.memory.workingSetSize })),
+      processes: options.getMetrics().map((m) => ({
+        pid: m.pid,
+        type: m.type,
+        name: m.name ?? '',
+        cpu: m.cpu.percentCPUUsage,
+        memoryKb: m.memory.workingSetSize,
+      })),
     });
     if (metrics.length > 5000) metrics.shift();
     write();
