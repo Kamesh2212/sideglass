@@ -1,10 +1,11 @@
 import type { Handlers } from '../../shared/ipc';
 import type { ModeRepository } from '../../services/storage/mode-repository';
 
-type ModeChannels = 'modes:list' | 'modes:create' | 'modes:update' | 'modes:delete' | 'modes:duplicate';
+type ModeChannels =
+  'modes:list' | 'modes:create' | 'modes:update' | 'modes:setKnowledge' | 'modes:delete' | 'modes:duplicate';
 
 export interface ModeHandlerDeps {
-  repo: Pick<ModeRepository, 'list' | 'create' | 'update' | 'delete' | 'duplicate'>;
+  repo: Pick<ModeRepository, 'list' | 'create' | 'update' | 'setUseKnowledge' | 'delete' | 'duplicate'>;
   /** After any change: the page reloads its list. */
   onChanged: () => void;
   /** After a mode was deleted: the selection moves to the default mode if it pointed at it. */
@@ -23,6 +24,11 @@ export function createModeHandlers(deps: ModeHandlerDeps): Pick<Handlers, ModeCh
     },
     'modes:update': ({ id, ...input }) => {
       const mode = repo.update(id, input);
+      deps.onChanged();
+      return mode;
+    },
+    'modes:setKnowledge': ({ id, useKnowledge }) => {
+      const mode = repo.setUseKnowledge(id, useKnowledge);
       deps.onChanged();
       return mode;
     },

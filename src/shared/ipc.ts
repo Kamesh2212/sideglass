@@ -44,6 +44,7 @@ import {
   ModeSchema,
   ModeInputSchema,
   ModesIdRequestSchema,
+  ModesSetKnowledgeRequestSchema,
   ModesUpdateRequestSchema,
   type Mode,
   type ModeInput,
@@ -107,6 +108,20 @@ import {
   type NotesState,
   type NotesUpdateRequest,
 } from './notes';
+import {
+  KnowledgeAddNoteRequestSchema,
+  KnowledgeAddResultSchema,
+  KnowledgeIdRequestSchema,
+  KnowledgeItemSchema,
+  KnowledgePreviewSchema,
+  KnowledgeRenameRequestSchema,
+  KnowledgeUpdateNoteRequestSchema,
+  type KnowledgeAddNoteRequest,
+  type KnowledgeAddResult,
+  type KnowledgeItem,
+  type KnowledgePreview,
+  type KnowledgeUpdateNoteRequest,
+} from './knowledge';
 import type { Result } from './errors';
 import { HistoryStateSchema, type HistoryState } from './history';
 import { ProviderIdSchema, type ProviderId } from './providers';
@@ -224,6 +239,18 @@ export const contract = {
   'notes:get': { request: NotesSessionRequestSchema, response: NotesRecordSchema.nullable() },
   // The user's edits of the notes or the draft. Saved encrypted; the notes count as edited from then on.
   'notes:update': { request: NotesUpdateRequestSchema, response: NotesRecordSchema },
+  // Knowledge base (issue 20). `add` opens the file dialog in main (multi-select); the files are read and parsed there,
+  // so their content never passes through the page. A file that cannot be used still becomes an item, with status
+  // `failed` or `no_text` and a code. Fails with `knowledge_limit` (200 items) or `history_locked`. Every change also
+  // arrives as `knowledge:changed`.
+  'knowledge:add': { request: z.undefined(), response: KnowledgeAddResultSchema },
+  'knowledge:addNote': { request: KnowledgeAddNoteRequestSchema, response: KnowledgeItemSchema },
+  'knowledge:updateNote': { request: KnowledgeUpdateNoteRequestSchema, response: KnowledgeItemSchema },
+  'knowledge:list': { request: z.undefined(), response: z.array(KnowledgeItemSchema) },
+  'knowledge:rename': { request: KnowledgeRenameRequestSchema, response: KnowledgeItemSchema },
+  'knowledge:delete': { request: KnowledgeIdRequestSchema, response: z.null() },
+  // The first chunk of an item, and for a note its whole text.
+  'knowledge:preview': { request: KnowledgeIdRequestSchema, response: KnowledgePreviewSchema },
   // Question detection (issue 15). Fails with `history_locked` while the history cannot be read.
   'detection:list': {
     request: z.strictObject({ sessionId: z.string().min(1).max(100) }),
@@ -250,6 +277,8 @@ export const contract = {
   'modes:create': { request: ModeInputSchema, response: ModeSchema },
   'modes:update': { request: ModesUpdateRequestSchema, response: ModeSchema },
   // Deleting the selected mode selects the default one.
+  // The only change a built-in mode allows (and a custom one too): its "use knowledge" switch.
+  'modes:setKnowledge': { request: ModesSetKnowledgeRequestSchema, response: ModeSchema },
   'modes:delete': { request: ModesIdRequestSchema, response: z.null() },
   'modes:duplicate': { request: ModesIdRequestSchema, response: ModeSchema },
   // Screen context (issue 18). All of them fail with `screen_context_off` while the setting is off. Images stay in the
@@ -302,6 +331,8 @@ export const events = {
   'answers:delta': AnswerDeltaEventSchema,
   // The answer ended: complete, stopped or failed. The stored response, with its full text.
   'answers:finished': AnswerFinishedEventSchema,
+  // A knowledge item was added, changed or deleted, or all data was cleared. The page reloads the list.
+  'knowledge:changed': z.undefined(),
   // A mode was created, changed, deleted or duplicated, or all data was cleared. The page reloads the list.
   'modes:changed': z.undefined(),
   // A capture is being taken (`capturing`) or is over (`idle`).
@@ -445,6 +476,16 @@ export interface SideglassApi {
     onState(listener: (state: NotesState) => void): () => void;
     onUpdated(listener: (record: NotesRecord) => void): () => void;
   };
+  knowledge: {
+    add(): Promise<Result<KnowledgeAddResult>>;
+    addNote(request: KnowledgeAddNoteRequest): Promise<Result<KnowledgeItem>>;
+    updateNote(request: KnowledgeUpdateNoteRequest): Promise<Result<KnowledgeItem>>;
+    list(): Promise<Result<KnowledgeItem[]>>;
+    rename(id: string, title: string): Promise<Result<KnowledgeItem>>;
+    delete(id: string): Promise<Result<null>>;
+    preview(id: string): Promise<Result<KnowledgePreview>>;
+    onChanged(listener: () => void): () => void;
+  };
   answers: {
     start(request: AnswersStartRequest): Promise<Result<AnswerResponse>>;
     refine(request: AnswersRefineRequest): Promise<Result<AnswerResponse>>;
@@ -458,6 +499,7 @@ export interface SideglassApi {
     list(): Promise<Result<Mode[]>>;
     create(input: ModeInput): Promise<Result<Mode>>;
     update(request: ModesUpdateRequest): Promise<Result<Mode>>;
+    setKnowledge(id: string, useKnowledge: boolean): Promise<Result<Mode>>;
     delete(id: string): Promise<Result<null>>;
     duplicate(id: string): Promise<Result<Mode>>;
     onChanged(listener: () => void): () => void;

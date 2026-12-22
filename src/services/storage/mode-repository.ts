@@ -30,6 +30,8 @@ export interface ModeRepository {
   update(id: string, input: ModeInput): Mode;
   /** Built-in modes cannot be deleted (`invalid_request`). */
   delete(id: string): void;
+  /** The one change a built-in mode allows: whether it uses the knowledge base. Works for custom modes too. */
+  setUseKnowledge(id: string, useKnowledge: boolean): Mode;
   /** A custom copy named "<name> (copy)". Works for built-in modes too. */
   duplicate(id: string): Mode;
   /** Deletes every custom mode. Returns how many were removed. */
@@ -46,6 +48,7 @@ interface Row {
   layout: string;
   language: string | null;
   hint_only: number;
+  use_knowledge: number;
   is_builtin: number;
   created_at: number;
   updated_at: number;
@@ -72,6 +75,7 @@ function modeFrom(row: Row): Mode {
         ? (row.language as Mode['language'])
         : null,
     hintOnly: row.hint_only === 1,
+    useKnowledge: row.use_knowledge === 1,
     isBuiltin: row.is_builtin === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -113,8 +117,8 @@ export function createModeRepository(options: ModeRepositoryOptions): ModeReposi
     const id = options.newId();
     const at = options.now();
     db.prepare(
-      `INSERT INTO modes (id, name, description, instructions, detail, tone, layout, language, hint_only, is_builtin, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      `INSERT INTO modes (id, name, description, instructions, detail, tone, layout, language, hint_only, use_knowledge, is_builtin, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
     ).run(
       id,
       input.name,
@@ -125,6 +129,7 @@ export function createModeRepository(options: ModeRepositoryOptions): ModeReposi
       input.layout,
       input.language,
       input.hintOnly ? 1 : 0,
+      input.useKnowledge ? 1 : 0,
       at,
       at,
     );
@@ -155,7 +160,7 @@ export function createModeRepository(options: ModeRepositoryOptions): ModeReposi
         if (current.is_builtin === 1) throw new AppFailure('invalid_request', BUILTIN);
         const next = valid(input);
         db.prepare(
-          `UPDATE modes SET name = ?, description = ?, instructions = ?, detail = ?, tone = ?, layout = ?, language = ?, hint_only = ?, updated_at = ? WHERE id = ?`,
+          `UPDATE modes SET name = ?, description = ?, instructions = ?, detail = ?, tone = ?, layout = ?, language = ?, hint_only = ?, use_knowledge = ?, updated_at = ? WHERE id = ?`,
         ).run(
           next.name,
           next.description,
@@ -165,6 +170,18 @@ export function createModeRepository(options: ModeRepositoryOptions): ModeReposi
           next.layout,
           next.language,
           next.hintOnly ? 1 : 0,
+          next.useKnowledge ? 1 : 0,
+          options.now(),
+          id,
+        );
+        return modeFrom(row(id));
+      }),
+
+    setUseKnowledge: (id, useKnowledge) =>
+      guard(() => {
+        row(id);
+        db.prepare('UPDATE modes SET use_knowledge = ?, updated_at = ? WHERE id = ?').run(
+          useKnowledge ? 1 : 0,
           options.now(),
           id,
         );
@@ -189,6 +206,7 @@ export function createModeRepository(options: ModeRepositoryOptions): ModeReposi
           layout: source.layout,
           language: source.language,
           hintOnly: source.hintOnly,
+          useKnowledge: source.useKnowledge,
         });
       }),
 

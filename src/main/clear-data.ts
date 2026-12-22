@@ -12,13 +12,15 @@ export interface ClearAllDataDeps {
   clearModelCache: () => void;
   /** Deletes the custom modes. The built-in ones stay. */
   clearCustomModes: () => void;
+  /** Deletes the knowledge base (issue 20): it is user data. "Delete all history" keeps it; this does not. */
+  clearKnowledge: () => void;
   /** Tells the page: history, credentials, settings and conversations changed. */
   announce: () => Promise<void>;
 }
 
 /**
  * In order: forget running replies, delete the history (new data key), delete both API keys, reset settings, empty
- * the model cache, delete the custom modes, then announce. The first failure stops the rest and is thrown. Files stay where they are.
+ * the model cache, delete the custom modes, delete the knowledge base, then announce. The first failure stops the rest and is thrown. Files stay where they are.
  */
 export async function clearAllData(deps: ClearAllDataDeps): Promise<void> {
   deps.chat.abandonAll();
@@ -30,5 +32,6 @@ export async function clearAllData(deps: ClearAllDataDeps): Promise<void> {
   deps.resetSettings();
   deps.clearModelCache();
   deps.clearCustomModes();
+  deps.clearKnowledge();
   await deps.announce();
 }

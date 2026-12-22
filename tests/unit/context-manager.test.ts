@@ -103,3 +103,57 @@ describe('context manager', () => {
     expect([context.mode, context.screen, context.knowledge]).toEqual([null, null, null]);
   });
 });
+
+describe('knowledge slot (issue 20)', () => {
+  const SNIPPETS = [{ marker: 'K1', itemId: 'i1', title: 'Notes', text: 'Postgres has JSONB.' }];
+  const modeWith = (useKnowledge: boolean) =>
+    ({
+      id: 'm',
+      name: 'M',
+      description: '',
+      instructions: '',
+      detail: 'balanced',
+      tone: 'natural',
+      layout: 'general',
+      language: null,
+      hintOnly: false,
+      useKnowledge,
+      isBuiltin: false,
+      createdAt: 0,
+      updatedAt: 0,
+    }) as const;
+  const withKnowledge = (queries: string[]) =>
+    createContextManager({
+      segments: () => lines(4),
+      knowledge: (query) => {
+        queries.push(query);
+        return SNIPPETS;
+      },
+    });
+
+  it('fills the slot only when the mode uses knowledge', () => {
+    const queries: string[] = [];
+    const m = withKnowledge(queries);
+    const base = { sessionId: 's1', question: 'Why Postgres?', followUps: [] };
+    expect(m.build({ ...base, mode: modeWith(true) }).knowledge).toEqual(SNIPPETS);
+    expect(m.build({ ...base, mode: modeWith(false) }).knowledge).toBeNull();
+    expect(m.build({ ...base, mode: null }).knowledge).toBeNull();
+    expect(m.build(base).knowledge).toBeNull();
+    expect(queries).toEqual(['Why Postgres?']);
+  });
+
+  it('asks with the question and what the thread asked last, and counts the excerpts in the token estimate', () => {
+    const queries: string[] = [];
+    const m = withKnowledge(queries);
+    const followUps = [{ kind: 'answer' as const, question: 'Why Postgres?', text: 'JSON.' }];
+    const withIt = m.build({ sessionId: 's1', question: 'And MySQL?', followUps, mode: modeWith(true) });
+    const without = m.build({ sessionId: 's1', question: 'And MySQL?', followUps, mode: modeWith(false) });
+    expect(queries).toEqual(['And MySQL?\nWhy Postgres?']);
+    expect(withIt.tokens).toBeGreaterThan(without.tokens);
+  });
+
+  it('gives null when nothing matched', () => {
+    const m = createContextManager({ segments: () => lines(2), knowledge: () => [] });
+    expect(m.build({ sessionId: 's1', question: 'q', followUps: [], mode: modeWith(true) }).knowledge).toBeNull();
+  });
+});

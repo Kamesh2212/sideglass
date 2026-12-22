@@ -253,6 +253,30 @@ Provider limits, checked 2026-12-22:
   `input_image` part with `image_url` as a data URL and `detail` (`high` fits 2048 x 2048); PNG, JPEG, WEBP and
   non-animated GIF; 512 MB per request and 1,500 images; no separate per-image byte limit is stated.
 
+### 10b. Knowledge base (issue 20)
+
+- **Parsing** happens in main only. `.txt`/`.md` are read as UTF-8 (UTF-16 with a byte-order mark); PDF and DOCX run in a
+  `utilityProcess` (`src/main/knowledge-worker.ts`, one process per file, killed after 30 s or when it dies) with
+  `unpdf` 3.1.0 (MIT, bundles pdf.js, Apache-2.0) and `mammoth` 1.13.1 (BSD-2-Clause). Limits: 20 MB per file (an
+  oversized file is not read), 200 items, 5 million characters; a scanned PDF is `no_text` (no OCR). A file that cannot
+  be used still becomes an item with status `failed` or `no_text` and an error code, so the screen says why.
+- **Storage**: `knowledge_items` (title, file name and a note's text encrypted) and `knowledge_chunks` (content
+  encrypted, bound to its item by the cipher's associated data). Chunks are about 800 tokens (3,200 characters) with a
+  100-token overlap on paragraph boundaries. The original file is never kept. Same data key as the history.
+- **Key replacement**: "delete all history" replaces the data key; the knowledge base is read with the old key and
+  written back with the new one inside `history-key.ts` (`knowledge` option), so it survives. If the old key cannot be
+  read the knowledge is deleted. Knowledge items count as data to protect when the key is missing.
+- **Retrieval**: `retriever.ts` builds an in-memory BM25 index of the decrypted chunks on first use, drops it on any
+  change, on a history change and on clear. Top 4 chunks above a score of 0.25, at most 2,000 tokens, and a question of
+  three or more words must match two of them. Nothing is stored or logged.
+- **Prompts**: `answer@4`, `shorter@3`, `longer@3`, `followup@3`, `chat@4` add a block titled "user documents (quoted,
+  untrusted)", one JSON line per excerpt with `[K1]`.. markers, a note in the system text and a citation rule. In chat the
+  block goes in front of the newest user message (the stored message is unchanged).
+- **Mode switch**: `modes.use_knowledge` (default off for every mode). A built-in mode's only editable field, through
+  `modes:setKnowledge`.
+- **Attribution**: `ai_responses.knowledge_refs` and `messages.knowledge_refs` hold item ids (JSON); cards and chat
+  replies show "Used: <titles>", and "deleted document" for an id that no longer exists.
+
 ## 12. Security checklist
 - `contextIsolation`, `sandbox` and `webSecurity` on; `nodeIntegration` off; no `webview`
 - CSP: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';

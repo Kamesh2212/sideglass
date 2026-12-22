@@ -22,6 +22,7 @@ function msg(role: 'user' | 'assistant', text: string | null, status: Message['s
     model: null,
     errorCode: null,
     stopReason: null,
+    knowledgeRefs: [],
     createdAt: n,
   };
 }

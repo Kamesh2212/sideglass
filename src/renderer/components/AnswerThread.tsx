@@ -5,6 +5,7 @@ import { actionsFor, copyableText, useAnswersStore } from '../stores/answers-sto
 import { modeNameOf, useModesStore } from '../stores/modes-store';
 import { useViewStore } from '../stores/view-store';
 import { Markdown } from './Markdown';
+import { UsedDocuments } from './UsedDocuments';
 import { ErrorNoticeView } from './chat/ErrorNoticeView';
 import { describeError, type ActionKind } from './chat/error-notice';
 import { focusRing, secondaryButton } from './chat/styles';
@@ -126,6 +127,7 @@ export function AnswerThread({ thread, readOnly = false }: { thread: readonly An
                 )}
               </div>
             )}
+            <UsedDocuments refs={r.knowledgeRefs} testId="answer-used" />
             {r.status === 'stopped' && (
               <p data-testid="answer-stopped" className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
                 Stopped.

@@ -7,12 +7,15 @@ import { createModelCatalog, type ModelCatalog } from '../services/ai/model-cata
 import { createOpenAIProvider } from '../services/ai/openai-provider';
 import type { AIImage, AIProvider } from '../services/ai/types';
 import { createAnswerRepository, type AnswerRepository } from '../services/storage/answer-repository';
+import { createKnowledgeService, type KnowledgeService } from '../services/knowledge/knowledge-service';
+import type { ParseBytes } from '../services/knowledge/parser-host';
 import { createChatService, type ChatService } from '../services/chat/chat-service';
 import { createClassifier, type Classifier } from '../services/detection/classifier';
 import { createCredentialStore } from '../services/credentials/credential-store';
 import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
 import { createDetectionRepository, type DetectionRepository } from '../services/storage/detection-repository';
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
+import { createKnowledgeRepository, type KnowledgeRepository } from '../services/storage/knowledge-repository';
 import { createNotesRepository, type NotesRepository } from '../services/storage/notes-repository';
 import { createModeRepository, type ModeRepository } from '../services/storage/mode-repository';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
@@ -31,6 +34,10 @@ export interface ServicesOptions {
   safeStorage: Parameters<typeof createSafeStorageCipher>[0];
   settings: SettingsService;
   emit: (name: 'chat:event', payload: ChatEvent) => void;
+  /** Issue 20: parses PDF and DOCX files in the parser process. */
+  knowledgeParse: ParseBytes;
+  /** Issue 20: a knowledge item was added, changed or deleted. */
+  onKnowledgeChanged: () => void;
   /** Issue 18: the image of an id, for one request. */
   takeImage?: (imageId: string, provider: ProviderId) => AIImage;
   /** Provider failures, as codes only. */
@@ -47,6 +54,8 @@ export interface Services {
   answers: AnswerRepository;
   modes: ModeRepository;
   notes: NotesRepository;
+  knowledge: KnowledgeRepository;
+  knowledgeService: KnowledgeService;
   /** The stream and complete calls of both providers, on the same keys as the chat. */
   aiProviders: Record<ProviderId, AIProvider>;
   /** Stage B of question detection, on the same providers and keys as the chat. */
@@ -68,7 +77,19 @@ export function createServices(options: ServicesOptions): Services {
   const providerKeys = createProviderKeys(credentialStore, {
     onKeyChanged: (provider) => models?.invalidate(provider),
   });
-  const history = createHistoryKey({ store: credentialStore, db: database });
+  // Declared first: the history key re-encrypts the knowledge base when the history is cleared.
+  let historyRef: HistoryKey | null = null;
+  const knowledge = createKnowledgeRepository({
+    db: database,
+    cipher: () => {
+      if (!historyRef) throw new Error('The history key is not ready.');
+      return historyRef.cipher();
+    },
+    now: Date.now,
+    newId: randomUUID,
+  });
+  const history = createHistoryKey({ store: credentialStore, db: database, knowledge });
+  historyRef = history;
   const conversations = createConversationRepository({
     db: database,
     cipher: () => history.cipher(),
@@ -120,12 +141,18 @@ export function createServices(options: ServicesOptions): Services {
     onFailure: (provider, code) => options.onProviderFailure?.('models', provider, code),
   });
   models = catalog;
+  const knowledgeService = createKnowledgeService({
+    repo: knowledge,
+    parse: options.knowledgeParse,
+    onChanged: options.onKnowledgeChanged,
+  });
   const chat = createChatService({
     repository: conversations,
     providers: aiProviders,
     limitsOf: (provider, model) => catalog.find(provider, model),
     settings,
     mode: () => modes.resolve(settings.get().selectedModeId),
+    knowledge: (query) => knowledgeService.retrieve(query),
     ...(options.takeImage ? { takeImage: options.takeImage } : {}),
     emit: options.emit,
     now: Date.now,
@@ -144,6 +171,8 @@ export function createServices(options: ServicesOptions): Services {
     answers,
     modes,
     notes,
+    knowledge,
+    knowledgeService,
     aiProviders,
     classifier,
     models: catalog,

@@ -2,6 +2,7 @@ import { estimateTokens } from '../chat/context-builder';
 import { DEFAULT_CONTEXT_SECONDS, MAX_CONTEXT_SECONDS, MIN_CONTEXT_SECONDS } from '../../shared/settings';
 import type { Mode } from '../../shared/modes';
 import { speakerLabel, type SessionSegment } from '../../shared/sessions';
+import type { KnowledgeSnippet } from '../knowledge/retriever';
 
 /** Input tokens the transcript, the thread and the question may use together. */
 export const DEFAULT_TOKEN_BUDGET = 8_000;
@@ -49,10 +50,11 @@ export interface AnswerContext {
   question: string;
   transcript: ContextLine[];
   thread: ThreadTurn[];
-  /** The mode (issue 17). The slots for issues 18 and 20 stay empty. */
+  /** The mode (issue 17). The slot for issue 18 stays empty. */
   mode: Mode | null;
   screen: string | null;
-  knowledge: string | null;
+  /** Excerpts of the user's documents (issue 20), only when the mode uses knowledge and something matched. */
+  knowledge: KnowledgeSnippet[] | null;
   /** Transcript lines inside the window that did not fit and were left out (oldest first). */
   droppedLines: number;
   /** Thread turns that did not fit and were left out (oldest first). */
@@ -65,6 +67,8 @@ export interface AnswerContext {
 export interface ContextManagerDeps {
   /** The stored final lines of the session, by `seq`. */
   segments: (sessionId: string) => readonly SessionSegment[];
+  /** The best excerpts for a query (issue 20). Only asked when the request's mode uses knowledge. */
+  knowledge?: (query: string) => KnowledgeSnippet[];
 }
 
 export interface ContextManager {
@@ -105,6 +109,13 @@ export function createContextManager(deps: ContextManagerDeps): ContextManager {
         lines.reduce((sum, l) => sum + estimateTokens(l.text) + estimateTokens(l.label), 0) +
         thread.reduce((sum, t) => sum + estimateTokens(t.text) + estimateTokens(t.question ?? ''), 0);
 
+      // The question, and what the thread asked last, so a follow-up such as "and the second one?" still finds its topic.
+      const lastAsked = request.followUps.at(-1)?.question;
+      const snippets =
+        request.mode?.useKnowledge && deps.knowledge
+          ? deps.knowledge(lastAsked ? `${question}\n${lastAsked}` : question)
+          : [];
+
       const lineCount = lines.length;
       const turnCount = thread.length;
       let total = cost();
@@ -122,10 +133,10 @@ export function createContextManager(deps: ContextManagerDeps): ContextManager {
         thread,
         mode: request.mode ?? null,
         screen: null,
-        knowledge: null,
+        knowledge: snippets.length > 0 ? snippets : null,
         droppedLines: lineCount - lines.length,
         droppedTurns: turnCount - thread.length,
-        tokens: total,
+        tokens: total + snippets.reduce((sum, s) => sum + estimateTokens(s.text) + estimateTokens(s.title), 0),
         contextSeconds,
       };
     },

@@ -17,6 +17,7 @@ const mode = (id: string, over: Partial<Mode> = {}): Mode => ({
   layout: 'general',
   language: null,
   hintOnly: false,
+  useKnowledge: false,
   isBuiltin: false,
   createdAt: 0,
   updatedAt: 0,
@@ -31,6 +32,7 @@ const input: ModeInput = {
   layout: 'general',
   language: null,
   hintOnly: false,
+  useKnowledge: false,
 };
 
 describe('mode helpers', () => {

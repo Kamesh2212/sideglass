@@ -13,6 +13,7 @@ import {
 } from '../../shared/conversations';
 import { PROVIDER_IDS, type ProviderId } from '../../shared/providers';
 import { FieldCipherError, type FieldCipher, type FieldPlace } from './field-cipher';
+import { parseRefs } from './knowledge-refs';
 
 export interface ConversationRepositoryOptions {
   db: DatabaseSync;
@@ -72,6 +73,7 @@ interface MessageRow {
   model: string | null;
   error_code: string | null;
   stop_reason: string | null;
+  knowledge_refs: string | null;
   created_at: number;
 }
 
@@ -169,6 +171,7 @@ export function createConversationRepository(options: ConversationRepositoryOpti
       model: row.model,
       errorCode: asErrorCode(row.error_code),
       stopReason: asStopReason(row.stop_reason),
+      knowledgeRefs: parseRefs(row.knowledge_refs),
       createdAt: row.created_at,
     };
   }
@@ -260,9 +263,20 @@ export function createConversationRepository(options: ConversationRepositoryOpti
           .get(conversationId) as { next: number };
         const content = options.cipher().encrypt(contentPlace(id, conversationId), input.text);
         db.prepare(
-          `INSERT INTO messages (id, conversation_id, seq, role, content, status, provider, model, error_code, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-        ).run(id, conversationId, next.next, input.role, content, input.status, input.provider, input.model, stamp);
+          `INSERT INTO messages (id, conversation_id, seq, role, content, status, provider, model, error_code, knowledge_refs, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+        ).run(
+          id,
+          conversationId,
+          next.next,
+          input.role,
+          content,
+          input.status,
+          input.provider,
+          input.model,
+          input.knowledgeRefs && input.knowledgeRefs.length > 0 ? JSON.stringify(input.knowledgeRefs) : null,
+          stamp,
+        );
         db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').run(stamp, conversationId);
         return messageFrom(messageRow(id));
       });

@@ -9,7 +9,8 @@ import type { AIImage, AIMessage, AIProvider } from '../ai/types';
 import { IMAGE_MARKER } from '../../shared/screen';
 import type { ConversationRepository } from '../storage/conversation-repository';
 import { buildContext } from './context-builder';
-import { renderChatSystem } from '../prompts/templates';
+import type { KnowledgeSnippet } from '../knowledge/retriever';
+import { renderChatSystem, withKnowledge } from '../prompts/templates';
 
 /** Events to the page are batched to at most one per this many milliseconds. */
 export const EMIT_INTERVAL_MS = 33;
@@ -40,6 +41,8 @@ export interface ChatServiceOptions {
   };
   /** The mode of now (issue 17), which shapes the system text of every request. Without it the base text is used. */
   mode?: () => Mode | null;
+  /** Issue 20: the best excerpts of the user's documents for a query. Asked only when the mode uses knowledge. */
+  knowledge?: (query: string) => KnowledgeSnippet[];
   /**
    * Issue 18: turns an image id into the image for one request, and forgets it. Throws `image_not_available` or
    * `screen_context_off`. Without it a message cannot carry an image.
@@ -271,6 +274,7 @@ export function createChatService(options: ChatServiceOptions): ChatService {
       model: a.model,
       errorCode: 'storage_failed',
       stopReason: null,
+      knowledgeRefs: [],
       createdAt: now(),
     };
   }
@@ -329,7 +333,30 @@ export function createChatService(options: ChatServiceOptions): ChatService {
     }, 0);
   }
 
-  function requestFor(messages: Message[], provider: ProviderId, model: string, image?: AIImage) {
+  /**
+   * The excerpts for the newest user message, when the mode uses knowledge. The query is that message and the one
+   * before it, so a short follow-up still finds its topic.
+   */
+  function knowledgeFor(messages: readonly Message[]): KnowledgeSnippet[] {
+    if (!options.knowledge || !options.mode?.()?.useKnowledge) return [];
+    const asked = messages.filter((m) => m.role === 'user' && m.text !== null && !m.unreadable);
+    const current = asked.at(-1)?.text;
+    if (!current) return [];
+    const before = asked.at(-2)?.text;
+    try {
+      return options.knowledge(before ? `${current}\n${before.slice(0, 1_000)}` : current);
+    } catch {
+      return []; // Knowledge is a help: a failing search never stops a message.
+    }
+  }
+
+  function requestFor(
+    messages: Message[],
+    provider: ProviderId,
+    model: string,
+    image?: AIImage,
+    snippets: readonly KnowledgeSnippet[] = [],
+  ) {
     const limits = limitsOf(provider, model);
     const context = buildContext({
       messages,
@@ -338,12 +365,13 @@ export function createChatService(options: ChatServiceOptions): ChatService {
     });
     const request: Active['request'] = {
       model,
-      system: renderChatSystem(options.mode?.() ?? null, image !== undefined),
+      system: renderChatSystem(options.mode?.() ?? null, image !== undefined, snippets.length > 0),
       messages: context.messages.map((m): AIMessage => ({ ...m })),
     };
     // The image goes with the newest user message, the one being asked now.
     const last = request.messages.at(-1);
     if (image && last?.role === 'user') last.image = image;
+    if (snippets.length > 0 && last?.role === 'user') last.text = withKnowledge(last.text, snippets);
     return { context, request };
   }
 
@@ -410,18 +438,20 @@ export function createChatService(options: ChatServiceOptions): ChatService {
           provider: null,
           model: null,
         });
+        const snippets = knowledgeFor(repo.messages.list(conversation.id));
         const assistant = repo.messages.append(conversation.id, {
           role: 'assistant',
           text: '',
           status: 'streaming',
           provider,
           model,
+          knowledgeRefs: [...new Set(snippets.map((s) => s.itemId))],
         });
         return {
           conversation,
           user,
           assistant,
-          built: requestFor(repo.messages.list(conversation.id), provider, model, image),
+          built: requestFor(repo.messages.list(conversation.id), provider, model, image, snippets),
         };
       });
       return start(stored.conversation, stored.user, stored.assistant, stored.built, { provider, model });
@@ -446,14 +476,20 @@ export function createChatService(options: ChatServiceOptions): ChatService {
         if (conversation.provider !== provider || conversation.model !== model) {
           conversation = repo.conversations.setModel(conversation.id, { provider, model });
         }
+        const snippets = knowledgeFor(repo.messages.list(conversationId));
         const assistant = repo.messages.append(conversationId, {
           role: 'assistant',
           text: '',
           status: 'streaming',
           provider,
           model,
+          knowledgeRefs: [...new Set(snippets.map((s) => s.itemId))],
         });
-        return { conversation, assistant, built: requestFor(repo.messages.list(conversationId), provider, model) };
+        return {
+          conversation,
+          assistant,
+          built: requestFor(repo.messages.list(conversationId), provider, model, undefined, snippets),
+        };
       });
       return start(stored.conversation, null, stored.assistant, stored.built, { provider, model });
     },

@@ -108,6 +108,7 @@ test('AC1: the five built-in modes exist and cannot be changed or deleted', asyn
     layout: 'general',
     language: null,
     hintOnly: false,
+    useKnowledge: false,
   };
   expect(await page.evaluate(() => window.sideglass.modes.delete('general'))).toMatchObject({
     ok: false,
@@ -205,6 +206,7 @@ test('AC3: the selected mode shapes the next live answer and chat message, shows
         layout: 'coding',
         language: 'Rust',
         hintOnly: true,
+        useKnowledge: false,
       }),
     MARKER,
   )) as { value: Mode };
@@ -240,7 +242,7 @@ test('AC3: the selected mode shapes the next live answer and chat message, shows
       value: { modeId: string | null; promptVersion: string }[];
     }
   ).value;
-  expect(stored.map((r) => [r.modeId, r.promptVersion])).toEqual([[created.value.id, 'answer@3']]);
+  expect(stored.map((r) => [r.modeId, r.promptVersion])).toEqual([[created.value.id, 'answer@4']]);
 
   // Switching to a built-in applies to the next answer; the earlier card keeps its own mode.
   await page.getByTestId('mode-select').selectOption('system_design');
@@ -304,6 +306,7 @@ test('AC5: clearing all data deletes custom modes and resets the selection; buil
       layout: 'general',
       language: null,
       hintOnly: false,
+      useKnowledge: false,
     }),
   )) as { value: Mode };
   await page.getByTestId('mode-select').selectOption(created.value.id);

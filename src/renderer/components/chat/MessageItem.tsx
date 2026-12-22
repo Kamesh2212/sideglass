@@ -1,5 +1,6 @@
 import type { Message } from '../../../shared/conversations';
 import { Markdown } from '../Markdown';
+import { UsedDocuments } from '../UsedDocuments';
 import { ACTION_LABELS, describeError, type ActionKind } from './error-notice';
 import { ErrorNoticeView } from './ErrorNoticeView';
 
@@ -45,6 +46,7 @@ export function MessageItem({
         ) : streaming ? (
           <p className="text-neutral-600 dark:text-neutral-400">Thinking…</p>
         ) : null}
+        <UsedDocuments refs={message.knowledgeRefs} testId="message-used" />
         {message.stopReason === 'length' && (
           <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">The reply reached the length limit.</p>
         )}

@@ -4,6 +4,7 @@ import { AppFailure } from '../../shared/errors';
 import type { HistoryLockReason, HistoryState } from '../../shared/history';
 import type { CredentialStore } from '../credentials/credential-store';
 import { createFieldCipher, type FieldCipher, type FieldPlace } from './field-cipher';
+import type { KnowledgeRepository } from './knowledge-repository';
 
 export const HISTORY_KEY_NAME = 'history:data-key';
 const KEY_LENGTH = 32;
@@ -16,6 +17,11 @@ export interface HistoryKeyOptions {
   store: Pick<CredentialStore, 'inspect' | 'getSecret' | 'setSecret' | 'storageState'>;
   db: Pick<DatabaseSync, 'exec' | 'prepare'>;
   randomBytes?: (n: number) => Uint8Array;
+  /**
+   * The knowledge base (issue 20) is encrypted with the same key but is not history: when the history is cleared it
+   * is read with the old key and written back with the new one. When the old key is not available it is deleted.
+   */
+  knowledge?: Pick<KnowledgeRepository, 'snapshot' | 'restore' | 'deleteAll'>;
 }
 
 export interface HistoryKey {
@@ -64,10 +70,11 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
     return next;
   }
 
-  /** Conversations and listening sessions: both are encrypted with the key, so both count as "data to protect". */
+  /** Conversations, listening sessions and knowledge items: all are encrypted with the key, so all count as "data to protect". */
   const conversationCount = (): number =>
     (db.prepare('SELECT COUNT(*) AS n FROM conversations').get() as { n: number }).n +
-    (db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n;
+    (db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n +
+    (db.prepare('SELECT COUNT(*) AS n FROM knowledge_items').get() as { n: number }).n;
 
   function readCheck(): Uint8Array | null {
     const row = db.prepare('SELECT value FROM crypto_check WHERE id = 1').get() as { value: Uint8Array } | undefined;
@@ -137,6 +144,24 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
     }
   }
 
+  /** Writes the knowledge base back with the new key; what cannot be kept is deleted, as it could never be read again. */
+  function keepKnowledge(
+    kept: ReturnType<NonNullable<HistoryKeyOptions['knowledge']>['snapshot']> | null,
+    cipher: FieldCipher,
+  ): void {
+    if (!options.knowledge) return;
+    try {
+      if (kept) options.knowledge.restore(kept, cipher);
+      else options.knowledge.deleteAll();
+    } catch {
+      try {
+        options.knowledge.deleteAll();
+      } catch {
+        // The rows stay; they are unreadable and the page shows them as such.
+      }
+    }
+  }
+
   async function runClear(): Promise<HistoryState> {
     try {
       const storage = await store.storageState();
@@ -144,6 +169,15 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
       if (storage === 'unavailable') return setState(locked('encryption_unavailable'), null);
     } catch (error) {
       return setState(locked(reasonOf(error)), null);
+    }
+    // The knowledge base is read while the old key still works. Nothing readable means nothing to keep.
+    let kept: ReturnType<NonNullable<HistoryKeyOptions['knowledge']>['snapshot']> | null = null;
+    if (ready && options.knowledge) {
+      try {
+        kept = options.knowledge.snapshot();
+      } catch {
+        kept = null;
+      }
     }
     // From here on nothing may use the old key: it is about to be replaced.
     setState(locked('storage_failed'), null);
@@ -169,6 +203,7 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
       }
       const cipher = await createKey();
       writeCheck(cipher);
+      keepKnowledge(kept, cipher);
       // Moves the deleted rows out of the WAL file too.
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       return setState({ state: 'ready' }, cipher);
