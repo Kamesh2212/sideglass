@@ -14,6 +14,8 @@ export interface ModelCatalogOptions {
   now: () => number;
   /** Limit for one request. Injectable so that tests are fast. */
   timeoutMs?: number;
+  /** A model list request failed. Codes only: never messages. */
+  onFailure?: (provider: ProviderId, code: string) => void;
 }
 
 export interface ModelCatalog {
@@ -69,6 +71,7 @@ export function createModelCatalog(options: ModelCatalogOptions): ModelCatalog {
 
   async function refresh(provider: ProviderId, startedAt: number): Promise<ModelList> {
     const outcome = await fetchModels(provider);
+    if (!outcome.ok) options.onFailure?.(provider, outcome.error.error.code);
     const current = generation[provider] === startedAt;
     if (outcome.ok && outcome.models.length > 0) {
       const fetchedAt = options.now();

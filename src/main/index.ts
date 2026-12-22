@@ -17,6 +17,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
 import { removeAiEnvironment } from './ai-env';
+import { initLog, createLogger, log } from './log';
 import { createCaptureProtection } from './capture-protection';
 import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
@@ -94,9 +95,18 @@ function startupErrorText(error: unknown): string {
 
 void app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return;
+  initLog(createLogger({ filePath: path.join(app.getPath('userData'), 'logs', 'sideglass.log') }));
+  log.info('app', 'start', {
+    version: app.getVersion(),
+    build: parseWindowsBuild(os.release()),
+    electron: process.versions.electron,
+  });
   try {
     database = openDatabase(path.join(app.getPath('userData'), 'sideglass.db'));
+    const row = database.prepare('PRAGMA user_version').get() as { user_version: number };
+    log.info('db', 'opened', { version: row.user_version });
   } catch (error) {
+    log.error('db', error instanceof DatabaseError ? error.code : 'open_failed');
     dialog.showErrorBox('Sideglass cannot start', startupErrorText(error));
     app.exit(1);
     return;
@@ -120,6 +130,7 @@ void app.whenReady().then(() => {
     safeStorage,
     settings,
     emit,
+    onProviderFailure: (area, provider, code) => log.warn(area, code, { provider }),
   });
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
@@ -128,13 +139,19 @@ void app.whenReady().then(() => {
     globalShortcut,
     settings,
     onToggle: () => windows?.toggle(),
-    onStatus: (status) => emit('shortcut:status', status),
+    onStatus: (status) => {
+      if (!status.registered) log.warn('shortcut', 'register_failed');
+      emit('shortcut:status', status);
+    },
   });
   const selfTestDeps = createSelfTestDeps(() => windows?.getWindow() ?? null);
   const capture = createCaptureProtection({
     settings,
     windowsBuild: parseWindowsBuild(os.release()),
-    onStatus: (status) => emit('capture:status', status),
+    onStatus: (status) => {
+      log.info('capture', 'status', { ok: status.requested === status.active, active: status.active });
+      emit('capture:status', status);
+    },
     runSelfTest: (protectedOn) => runSelfTest(selfTestDeps, protectedOn),
     now: Date.now,
   });
@@ -190,7 +207,10 @@ void app.whenReady().then(() => {
             });
           },
         },
-        (state) => emit('history:changed', state),
+        (state) => {
+          log.info('history', state.state === 'ready' ? 'ready' : `locked_${state.reason}`);
+          emit('history:changed', state);
+        },
       ),
       ...createModelHandlers(modelCatalog),
       ...createChatHandlers(chat),
@@ -235,6 +255,7 @@ void app.whenReady().then(() => {
           },
           clearModelCache: () => PROVIDER_IDS.forEach((provider) => modelCatalog.invalidate(provider)),
           announce: async () => {
+            log.info('data', 'cleared_all');
             const state = history.current();
             if (state) emit('history:changed', state);
             emit('credentials:changed', await providerKeys.status());
@@ -275,6 +296,7 @@ app.on('before-quit', () => {
 });
 
 app.on('will-quit', () => {
+  log.info('app', 'quit');
   tray?.destroy();
   tray = null;
   try {
