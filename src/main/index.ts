@@ -242,6 +242,7 @@ void app.whenReady().then(() => {
           providerKeys,
           resetSettings: () => {
             settings.update({ ...DEFAULT_SETTINGS });
+            manager.resetPosition();
             try {
               shortcuts.change(DEFAULT_SETTINGS.shortcut);
             } catch {
