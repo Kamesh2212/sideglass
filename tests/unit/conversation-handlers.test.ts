@@ -143,6 +143,7 @@ describe('clearAllData', () => {
     resetSettings: () => void log.push('settings'),
     clearModelCache: () => void log.push('models'),
     clearCustomModes: () => void log.push('modes'),
+    clearKnowledge: () => void log.push('knowledge'),
     announce: async () => void log.push('announce'),
   });
   it('runs in the specified order', async () => {
@@ -156,6 +157,7 @@ describe('clearAllData', () => {
       'settings',
       'models',
       'modes',
+      'knowledge',
       'announce',
     ]);
   });

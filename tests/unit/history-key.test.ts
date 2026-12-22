@@ -12,6 +12,7 @@ import {
   type FileOps,
 } from '../../src/services/credentials/credential-store';
 import { createConversationRepository } from '../../src/services/storage/conversation-repository';
+import { createKnowledgeRepository } from '../../src/services/storage/knowledge-repository';
 import { openDatabase } from '../../src/services/storage/database';
 import { createFieldCipher } from '../../src/services/storage/field-cipher';
 import { createHistoryKey, HISTORY_KEY_NAME, type HistoryKey } from '../../src/services/storage/history-key';
@@ -463,5 +464,72 @@ describe('AC4: clear()', () => {
     expect(await clearing).toEqual({ state: 'ready' });
     expect(await opening).toEqual({ state: 'ready' });
     expect(setSecretCalls).toBe(2); // the first open's key, and clear's key; the open() after clear made none
+  });
+});
+
+describe('issue 20: the knowledge base and the history key', () => {
+  const item = (title: string) => ({
+    title,
+    sourceType: 'note' as const,
+    fileName: null,
+    body: 'secret body text',
+    charCount: 16,
+    status: 'ready' as const,
+    errorCode: null,
+    chunks: ['secret body text'],
+  });
+  const repoFor = (key: HistoryKey) =>
+    createKnowledgeRepository({
+      db,
+      cipher: () => key.cipher(),
+      now: () => 1,
+      newId: () => Math.random().toString(36).slice(2),
+    });
+  const makeWith = (): HistoryKey => {
+    const holder: { current?: ReturnType<typeof createKnowledgeRepository> } = {};
+    const key = createHistoryKey({
+      store,
+      db: flakyDb as unknown as DatabaseSync,
+      knowledge: {
+        snapshot: () => holder.current!.snapshot(),
+        restore: (s, c) => holder.current!.restore(s, c),
+        deleteAll: () => holder.current!.deleteAll(),
+      },
+    });
+    holder.current = repoFor(key);
+    return key;
+  };
+
+  it('knowledge items count as data to protect: a missing key locks instead of making a new one', async () => {
+    const key = makeWith();
+    await key.open();
+    repoFor(key).add(item('kept'));
+    await store.deleteSecret(HISTORY_KEY_NAME);
+    expect(await makeKey().open()).toEqual({ state: 'locked', reason: 'key_missing' });
+  });
+
+  it('clearing the history keeps the knowledge base, readable with the new key', async () => {
+    const key = makeWith();
+    await key.open();
+    const repo = repoFor(key);
+    const added = repo.add(item('kept'));
+    const first = await storeKey();
+    expect(await key.clear()).toEqual({ state: 'ready' });
+    expect(await storeKey()).not.toBe(first);
+    const list = repo.list();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ id: added.id, title: 'kept', unreadable: false });
+    expect(repo.preview(added.id).note).toBe('secret body text');
+  });
+
+  it('clearing when the old key is lost deletes the knowledge base, which could never be read again', async () => {
+    const key = makeWith();
+    await key.open();
+    repoFor(key).add(item('lost'));
+    await store.deleteSecret(HISTORY_KEY_NAME);
+    const lost = makeWith();
+    expect(await lost.open()).toEqual({ state: 'locked', reason: 'key_missing' });
+    expect(await lost.clear()).toEqual({ state: 'ready' });
+    expect(repoFor(lost).list()).toEqual([]);
   });
 });

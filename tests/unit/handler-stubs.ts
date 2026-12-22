@@ -80,6 +80,13 @@ export const otherHandlerStubs: Pick<
   | 'notes:stop'
   | 'notes:get'
   | 'notes:update'
+  | 'knowledge:add'
+  | 'knowledge:addNote'
+  | 'knowledge:updateNote'
+  | 'knowledge:list'
+  | 'knowledge:rename'
+  | 'knowledge:delete'
+  | 'knowledge:preview'
   | 'modes:list'
   | 'modes:create'
   | 'modes:update'
@@ -161,6 +168,19 @@ export const otherHandlerStubs: Pick<
   },
   'answers:stop': () => null,
   'answers:list': () => [],
+  'knowledge:add': () => ({ items: [] }),
+  'knowledge:addNote': () => {
+    throw new Error('not used in this test');
+  },
+  'knowledge:updateNote': () => {
+    throw new Error('not used in this test');
+  },
+  'knowledge:list': () => [],
+  'knowledge:rename': () => {
+    throw new Error('not used in this test');
+  },
+  'knowledge:delete': () => null,
+  'knowledge:preview': () => ({ preview: '', note: null }),
   'notes:generate': () => {
     throw new Error('not used in this test');
   },

@@ -14,6 +14,8 @@ export interface TestHooks {
    * `image` set, the only source is a fake screen that returns that file; with `uploadFile` set, the upload dialog
    * returns that file. `captureDelayMs` holds a capture open so a test can see the indicator.
    */
+  /** Knowledge base (issue 20): with `files` set, the "add documents" dialog returns these paths instead of opening. */
+  knowledge?: { files: string[] | null };
   screen?: { image: string | null; uploadFile: string | null; captureDelayMs: number };
 }
 

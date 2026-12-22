@@ -240,4 +240,35 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT`);
     },
   },
+  {
+    version: 10,
+    name: 'knowledge',
+    up(db) {
+      // The knowledge base (issue 20). Titles, file names, note texts and chunks are encrypted; the original file is not kept.
+      db.exec(`CREATE TABLE knowledge_items (
+        id TEXT PRIMARY KEY,
+        title BLOB NOT NULL,
+        source_type TEXT NOT NULL CHECK (source_type IN ('note', 'txt', 'md', 'pdf', 'docx', 'other')),
+        file_name BLOB,
+        body BLOB,
+        char_count INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('ready', 'failed', 'no_text')),
+        error_code TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      ) STRICT`);
+      db.exec(`CREATE TABLE knowledge_chunks (
+        id TEXT PRIMARY KEY,
+        item_id TEXT NOT NULL REFERENCES knowledge_items (id) ON DELETE CASCADE,
+        idx INTEGER NOT NULL,
+        content BLOB NOT NULL,
+        UNIQUE (item_id, idx)
+      ) STRICT`);
+      // Off for every mode until the user turns it on.
+      db.exec('ALTER TABLE modes ADD COLUMN use_knowledge INTEGER NOT NULL DEFAULT 0 CHECK (use_knowledge IN (0, 1))');
+      // The ids of the knowledge items a reply used, as a JSON array. No foreign key: a deleted item stays named by id.
+      db.exec('ALTER TABLE ai_responses ADD COLUMN knowledge_refs TEXT');
+      db.exec('ALTER TABLE messages ADD COLUMN knowledge_refs TEXT');
+    },
+  },
 ];

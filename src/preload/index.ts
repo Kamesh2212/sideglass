@@ -130,6 +130,16 @@ const api: SideglassApi = {
     onState: (listener) => subscribe('notes:state', listener),
     onUpdated: (listener) => subscribe('notes:updated', listener),
   },
+  knowledge: {
+    add: () => invoke('knowledge:add', undefined),
+    addNote: (request) => invoke('knowledge:addNote', request),
+    updateNote: (request) => invoke('knowledge:updateNote', request),
+    list: () => invoke('knowledge:list', undefined),
+    rename: (id, title) => invoke('knowledge:rename', { id, title }),
+    delete: (id) => invoke('knowledge:delete', { id }),
+    preview: (id) => invoke('knowledge:preview', { id }),
+    onChanged: (listener) => subscribe('knowledge:changed', () => listener()),
+  },
   answers: {
     start: (request) => invoke('answers:start', request),
     refine: (request) => invoke('answers:refine', request),

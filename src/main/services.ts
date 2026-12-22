@@ -13,6 +13,7 @@ import { createCredentialStore } from '../services/credentials/credential-store'
 import { createConversationRepository, type ConversationRepository } from '../services/storage/conversation-repository';
 import { createDetectionRepository, type DetectionRepository } from '../services/storage/detection-repository';
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
+import { createKnowledgeRepository, type KnowledgeRepository } from '../services/storage/knowledge-repository';
 import { createNotesRepository, type NotesRepository } from '../services/storage/notes-repository';
 import { createModeRepository, type ModeRepository } from '../services/storage/mode-repository';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
@@ -47,6 +48,7 @@ export interface Services {
   answers: AnswerRepository;
   modes: ModeRepository;
   notes: NotesRepository;
+  knowledge: KnowledgeRepository;
   /** The stream and complete calls of both providers, on the same keys as the chat. */
   aiProviders: Record<ProviderId, AIProvider>;
   /** Stage B of question detection, on the same providers and keys as the chat. */
@@ -68,7 +70,19 @@ export function createServices(options: ServicesOptions): Services {
   const providerKeys = createProviderKeys(credentialStore, {
     onKeyChanged: (provider) => models?.invalidate(provider),
   });
-  const history = createHistoryKey({ store: credentialStore, db: database });
+  // Declared first: the history key re-encrypts the knowledge base when the history is cleared.
+  let historyRef: HistoryKey | null = null;
+  const knowledge = createKnowledgeRepository({
+    db: database,
+    cipher: () => {
+      if (!historyRef) throw new Error('The history key is not ready.');
+      return historyRef.cipher();
+    },
+    now: Date.now,
+    newId: randomUUID,
+  });
+  const history = createHistoryKey({ store: credentialStore, db: database, knowledge });
+  historyRef = history;
   const conversations = createConversationRepository({
     db: database,
     cipher: () => history.cipher(),
@@ -144,6 +158,7 @@ export function createServices(options: ServicesOptions): Services {
     answers,
     modes,
     notes,
+    knowledge,
     aiProviders,
     classifier,
     models: catalog,

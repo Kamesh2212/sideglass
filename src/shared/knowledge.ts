@@ -11,7 +11,8 @@ export const MAX_KNOWLEDGE_TITLE_LENGTH = 200;
 /** A parser that has not answered after this long is killed. */
 export const PARSE_TIMEOUT_MS = 30_000;
 
-export const KNOWLEDGE_SOURCE_TYPES = ['note', 'txt', 'md', 'pdf', 'docx'] as const;
+/** `other`: a file of a type that is not supported; it is kept as a failed item so the user sees why. */
+export const KNOWLEDGE_SOURCE_TYPES = ['note', 'txt', 'md', 'pdf', 'docx', 'other'] as const;
 export const KnowledgeSourceTypeSchema = z.enum(KNOWLEDGE_SOURCE_TYPES);
 export type KnowledgeSourceType = z.infer<typeof KnowledgeSourceTypeSchema>;
 

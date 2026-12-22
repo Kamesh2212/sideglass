@@ -2,7 +2,7 @@ import { AppFailure } from '../../shared/errors';
 import type { KnowledgeSourceType } from '../../shared/knowledge';
 
 /** The file types that can be added. Decided by the file extension. */
-export type FileKind = Exclude<KnowledgeSourceType, 'note'>;
+export type FileKind = Exclude<KnowledgeSourceType, 'note' | 'other'>;
 /** The kinds that need a library and so run in the parser process. */
 export type WorkerKind = 'pdf' | 'docx';
 

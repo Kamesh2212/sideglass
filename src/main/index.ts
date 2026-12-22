@@ -30,6 +30,9 @@ import { createAnswerHandlers } from './ipc/answers-handlers';
 import { DEFAULT_MODELS } from '../shared/ai';
 import { AppFailure } from '../shared/errors';
 import { createNotesHandlers } from './ipc/notes-handlers';
+import { createKnowledgeHandlers } from './ipc/knowledge-handlers';
+import { createKnowledgeParser } from './knowledge-process';
+import { createKnowledgeService } from '../services/knowledge/knowledge-service';
 import { createNotesService, type NotesService } from '../services/notes/notes-service';
 import { createModeHandlers } from './ipc/modes-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
@@ -212,6 +215,7 @@ void app.whenReady().then(() => {
     answers: answerRepo,
     modes: modeRepo,
     notes: notesRepo,
+    knowledge: knowledgeRepo,
     aiProviders,
     classifier,
     models: modelCatalog,
@@ -369,6 +373,14 @@ void app.whenReady().then(() => {
     onFailure: (provider, code) => log.warn('notes', code, { provider }),
   });
   notesService = notes;
+  // Knowledge base (issue 20). PDF and DOCX are parsed in a separate process; text and Markdown here.
+  const knowledgeService = createKnowledgeService({
+    repo: knowledgeRepo,
+    parse: createKnowledgeParser(path.join(__dirname, 'knowledge-worker.js')),
+    onChanged: () => emit('knowledge:changed', undefined),
+  });
+  const testKnowledge: NonNullable<TestHooks['knowledge']> | null =
+    !app.isPackaged && process.env.SIDEGLASS_TEST_HOOKS === '1' ? { files: null } : null;
   detectionService = createDetectionService({
     repo: detection,
     classifier,
@@ -574,6 +586,21 @@ void app.whenReady().then(() => {
         model: () => detectionModel(true),
       }),
       ...createNotesHandlers({ service: notes, ensureReady: () => void history.cipher() }),
+      ...createKnowledgeHandlers({
+        service: knowledgeService,
+        ensureReady: () => void history.cipher(),
+        pickFiles: async () => {
+          if (testKnowledge?.files) return testKnowledge.files;
+          const options: Electron.OpenDialogOptions = {
+            title: 'Add documents',
+            properties: ['openFile', 'multiSelections'],
+            filters: [{ name: 'Documents', extensions: ['txt', 'md', 'markdown', 'pdf', 'docx'] }],
+          };
+          const window = manager.getWindow();
+          const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+          return result.canceled ? [] : result.filePaths;
+        },
+      }),
       ...createAnswerHandlers({ service: answersService, ensureReady: () => void history.cipher() }),
       ...createModeHandlers({
         repo: modeRepo,
@@ -642,6 +669,7 @@ void app.whenReady().then(() => {
           },
           clearModelCache: () => PROVIDER_IDS.forEach((provider) => modelCatalog.invalidate(provider)),
           clearCustomModes: () => void modeRepo.deleteCustom(),
+          clearKnowledge: () => void knowledgeRepo.deleteAll(),
           announce: async () => {
             log.info('data', 'cleared_all');
             const state = history.current();
@@ -649,6 +677,7 @@ void app.whenReady().then(() => {
             emit('credentials:changed', await providerKeys.status());
             emit('settings:changed', settings.get());
             emit('modes:changed', undefined);
+            emit('knowledge:changed', undefined);
             forgetSession();
             emit('conversations:changed', undefined);
           },
@@ -684,6 +713,7 @@ void app.whenReady().then(() => {
       trayMenu: () => buildTrayMenuTemplate(trayActions),
       trayTooltip: () => tray?.getTooltip() ?? '',
       ...(testScreen ? { screen: testScreen } : {}),
+      ...(testKnowledge ? { knowledge: testKnowledge } : {}),
     },
   );
   if (showWhenReady) manager.show();
