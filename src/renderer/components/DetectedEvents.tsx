@@ -5,7 +5,7 @@ import { secondaryButton } from './chat/styles';
 const UNREADABLE = '[This question could not be read.]';
 
 /** "Question detected" cards above the live transcript: the ones not dismissed or answered yet. */
-export function QuestionCards({ events }: { events: DetectedEvent[] }) {
+export function QuestionCards({ events }: { events: readonly DetectedEvent[] }) {
   const dismiss = useDetectionStore((s) => s.dismiss);
   const error = useDetectionStore((s) => s.error);
   const open = events.filter((e) => e.status === 'new');
@@ -56,7 +56,7 @@ export function QuestionCards({ events }: { events: DetectedEvent[] }) {
 }
 
 /** Every detected event of a saved session, with its state. */
-export function EventList({ events }: { events: DetectedEvent[] }) {
+export function EventList({ events }: { events: readonly DetectedEvent[] }) {
   if (events.length === 0) return null;
   return (
     <section

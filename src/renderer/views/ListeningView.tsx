@@ -4,7 +4,7 @@ import { ListenNotice } from '../components/ListenNotice';
 import { TranscriptLines } from '../components/TranscriptLines';
 import { secondaryButton } from '../components/chat/styles';
 import { isSessionActive, useSessionsStore } from '../stores/sessions-store';
-import { useDetectionStore } from '../stores/detection-store';
+import { NO_EVENTS, useDetectionStore } from '../stores/detection-store';
 import { useViewStore } from '../stores/view-store';
 
 /** The live transcript panel: final lines with time and speaker, and the partial line in muted text. */
@@ -14,7 +14,7 @@ export function ListeningView() {
   const partials = useSessionsStore((s) => s.partials);
   const show = useViewStore((s) => s.show);
   const sessionId = runtime.session?.id ?? null;
-  const events = useDetectionStore((s) => (sessionId ? (s.events[sessionId] ?? []) : []));
+  const events = useDetectionStore((s) => (sessionId ? (s.events[sessionId] ?? NO_EVENTS) : NO_EVENTS));
   // Events stored before this view opened (it may open in the middle of a session).
   useEffect(() => {
     if (sessionId) void useDetectionStore.getState().load(sessionId);

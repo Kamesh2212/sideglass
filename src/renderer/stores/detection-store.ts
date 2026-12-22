@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import type { DetectedEvent } from '../../shared/detection';
 
+/** One shared empty list: a selector that returns a new `[]` every time would make React re-render forever. */
+export const NO_EVENTS: readonly DetectedEvent[] = Object.freeze([]);
+
 interface DetectionState {
   /** Detected events by session id, in the order they were stored. */
   events: Record<string, DetectedEvent[]>;

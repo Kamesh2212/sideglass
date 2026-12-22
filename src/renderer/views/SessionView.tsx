@@ -3,7 +3,7 @@ import { formatOffset } from '../../shared/sessions';
 import { EventList } from '../components/DetectedEvents';
 import { TranscriptLines } from '../components/TranscriptLines';
 import { secondaryButton } from '../components/chat/styles';
-import { useDetectionStore } from '../stores/detection-store';
+import { NO_EVENTS, useDetectionStore } from '../stores/detection-store';
 import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useViewStore } from '../stores/view-store';
 
@@ -12,7 +12,7 @@ export function SessionView() {
   const opened = useSessionHistoryStore((s) => s.opened);
   const show = useViewStore((s) => s.show);
   const openId = opened?.session.id ?? null;
-  const events = useDetectionStore((s) => (openId ? (s.events[openId] ?? []) : []));
+  const events = useDetectionStore((s) => (openId ? (s.events[openId] ?? NO_EVENTS) : NO_EVENTS));
   useEffect(() => {
     if (openId) void useDetectionStore.getState().load(openId);
   }, [openId]);

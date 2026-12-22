@@ -254,16 +254,17 @@ void app.whenReady().then(() => {
   });
   transcriptionService = transcription;
   // Question detection (issue 15): off until the user turns it on. Codes only in the log, never transcript text.
-  const refreshed = new Set<string>();
+  /** The model list of a provider, asked for once per run (the saved list is used after that). It never rejects. */
+  const listed = new Map<string, Promise<unknown>>();
   async function detectionModel(refreshList: boolean) {
     const now = settings.get();
     if (now.detectionModel) return { ...now.detectionModel, automatic: false };
     const provider = now.chatTarget?.provider ?? 'openai';
-    // The saved list says which small model exists. It is fetched once per run when missing; it never blocks a call.
+    // The saved list says which small model exists. Settings always refresh it; detection waits for it only once.
     if (refreshList) await modelCatalog.list(provider);
-    else if (!refreshed.has(provider)) {
-      refreshed.add(provider);
-      void modelCatalog.list(provider);
+    else {
+      if (!listed.has(provider)) listed.set(provider, modelCatalog.list(provider));
+      await listed.get(provider);
     }
     return {
       ...defaultDetectionModel(now.chatTarget, (p, m) => modelCatalog.find(p, m) !== null),
