@@ -3,6 +3,7 @@ import { formatOffset } from '../../shared/sessions';
 import { EventList } from '../components/DetectedEvents';
 import { TranscriptLines } from '../components/TranscriptLines';
 import { secondaryButton } from '../components/chat/styles';
+import { NO_ANSWERS, useAnswersStore } from '../stores/answers-store';
 import { NO_EVENTS, useDetectionStore } from '../stores/detection-store';
 import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useViewStore } from '../stores/view-store';
@@ -13,8 +14,12 @@ export function SessionView() {
   const show = useViewStore((s) => s.show);
   const openId = opened?.session.id ?? null;
   const events = useDetectionStore((s) => (openId ? (s.events[openId] ?? NO_EVENTS) : NO_EVENTS));
+  const answers = useAnswersStore((s) => (openId ? (s.responses[openId] ?? NO_ANSWERS) : NO_ANSWERS));
   useEffect(() => {
-    if (openId) void useDetectionStore.getState().load(openId);
+    if (openId) {
+      void useDetectionStore.getState().load(openId);
+      void useAnswersStore.getState().load(openId);
+    }
   }, [openId]);
   const back = () => {
     useSessionHistoryStore.getState().close();
@@ -48,7 +53,7 @@ export function SessionView() {
           Back to History
         </button>
       </div>
-      <EventList events={events} />
+      <EventList events={events} answers={answers} />
       {segments.length === 0 ? (
         <p data-testid="session-empty" className="p-4 text-sm text-neutral-700 dark:text-neutral-300">
           Nothing was transcribed in this session.
