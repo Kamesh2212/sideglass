@@ -130,6 +130,10 @@ const api: SideglassApi = {
     onState: (listener) => subscribe('notes:state', listener),
     onUpdated: (listener) => subscribe('notes:updated', listener),
   },
+  diagnostics: {
+    get: () => invoke('diagnostics:get', undefined),
+    copy: () => invoke('diagnostics:copy', undefined),
+  },
   theme: {
     get: () => invoke('theme:get', undefined),
     onChanged: (listener) => subscribe('theme:changed', listener),

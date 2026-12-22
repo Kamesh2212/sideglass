@@ -26,6 +26,7 @@ import {
   type ExportResult,
   type Message,
 } from './conversations';
+import { DiagnosticsCopyResultSchema, DiagnosticsReportSchema, type DiagnosticsReport } from './diagnostics';
 import { ResolvedThemeSchema, type ResolvedTheme } from './theme';
 import { SearchRequestSchema, SearchResultSchema, type SearchRequest, type SearchResult } from './search';
 import { DetectedEventSchema, type DetectedEvent } from './detection';
@@ -247,6 +248,10 @@ export const contract = {
   // arrives as `knowledge:changed`.
   // Issue 21: the index lives in main, in memory; `history_locked` while the history is locked.
   // The colours now in use: `dark` or `light`, after the setting and Windows have been taken into account.
+  // Issue 21: states, numbers and codes only; never a key, a title, a prompt, a reply or a transcript.
+  'diagnostics:get': { request: z.undefined(), response: DiagnosticsReportSchema },
+  // Copies the same report as plain text; the text is returned too, so the page can show that it worked.
+  'diagnostics:copy': { request: z.undefined(), response: DiagnosticsCopyResultSchema },
   'theme:get': { request: z.undefined(), response: ResolvedThemeSchema },
   'search:query': { request: SearchRequestSchema, response: z.array(SearchResultSchema) },
   'knowledge:add': { request: z.undefined(), response: KnowledgeAddResultSchema },
@@ -483,6 +488,10 @@ export interface SideglassApi {
     update(request: NotesUpdateRequest): Promise<Result<NotesRecord>>;
     onState(listener: (state: NotesState) => void): () => void;
     onUpdated(listener: (record: NotesRecord) => void): () => void;
+  };
+  diagnostics: {
+    get(): Promise<Result<DiagnosticsReport>>;
+    copy(): Promise<Result<{ text: string }>>;
   };
   theme: {
     get(): Promise<Result<ResolvedTheme>>;

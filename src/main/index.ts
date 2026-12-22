@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  clipboard,
   nativeTheme,
   protocol,
   safeStorage,
@@ -13,13 +14,15 @@ import {
   shell,
   Tray,
 } from 'electron';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { contract } from '../shared/ipc';
 import { APP_ORIGIN, APP_SCHEME, createAppProtocolHandler, DEV_CSP } from './app-protocol';
 import { removeAiEnvironment } from './ai-env';
-import { initLog, createLogger, log } from './log';
+import { initLog, createLogger, log, readRecentLog } from './log';
+import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import { createCaptureProtection } from './capture-protection';
 import { runSelfTest } from './capture-self-test';
 import { createSelfTestDeps } from './capture-self-test-electron';
@@ -48,6 +51,8 @@ import { createChatHandlers } from './ipc/chat-handlers';
 import { createConversationHandlers } from './ipc/conversation-handlers';
 import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
+import { createDiagnosticsHandlers } from './ipc/diagnostics-handlers';
+import { collectDiagnostics } from './diagnostics';
 import { createThemeHandlers } from './ipc/theme-handlers';
 import { createThemeService } from './theme-service';
 import { createSearchHandlers } from './ipc/search-handlers';
@@ -240,6 +245,7 @@ void app.whenReady().then(() => {
   });
   chatService = chat;
   settings.onChange((next) => emit('settings:changed', next));
+  const modelCache = createModelCacheRepository(database);
   const themeService = createThemeService({
     native: nativeTheme,
     theme: () => settings.get().theme,
@@ -601,6 +607,29 @@ void app.whenReady().then(() => {
         model: () => detectionModel(true),
       }),
       ...createNotesHandlers({ service: notes, ensureReady: () => void history.cipher() }),
+      ...createDiagnosticsHandlers({
+        collect: () =>
+          collectDiagnostics({
+            app: {
+              version: app.getVersion(),
+              electron: process.versions.electron,
+              windowsBuild: parseWindowsBuild(os.release()),
+            },
+            database: () => ({
+              schemaVersion: (database?.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
+              sizeBytes: fs.statSync(path.join(app.getPath('userData'), 'sideglass.db')).size,
+            }),
+            history: () => history.current(),
+            keys: () => providerKeys.status(),
+            modelListAt: (provider) => modelCache.get(provider)?.fetchedAt ?? null,
+            audio: () => audio.status(),
+            transcription: () => transcription.status(),
+            capture: () => capture.getStatus(),
+            log: () => readRecentLog(path.join(app.getPath('userData'), 'logs', 'sideglass.log')),
+            now: Date.now,
+          }),
+        writeClipboard: (text) => clipboard.writeText(text),
+      }),
       ...createThemeHandlers(themeService),
       ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({

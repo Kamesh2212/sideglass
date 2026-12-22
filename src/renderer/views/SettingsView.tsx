@@ -1,6 +1,7 @@
 import { ApiKeySettings } from '../components/ApiKeySettings';
 import { HistoryNotice } from '../components/HistoryNotice';
 import { DataSettings } from '../components/DataSettings';
+import { DiagnosticsSettings } from '../components/DiagnosticsSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ScreenSettings } from '../components/ScreenSettings';
 import { ModesSettings } from '../components/ModesSettings';
@@ -152,6 +153,8 @@ export function SettingsView() {
       <ScreenSettings />
 
       <CaptureSettings />
+
+      <DiagnosticsSettings />
 
       <DataSettings />
 
