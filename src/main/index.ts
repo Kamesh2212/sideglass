@@ -43,6 +43,7 @@ import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
 import { onSquirrelEvent } from './squirrel';
+import { HIDDEN_ARG, startLoginItem } from './login-item';
 import { createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
@@ -180,6 +181,7 @@ void app.whenReady().then(() => {
     settings,
     preloadPath: path.join(__dirname, 'preload.js'),
     iconPath: assetFile(APP_ICON),
+    startHidden: process.argv.includes(HIDDEN_ARG),
     url: devServerUrl ?? `${APP_ORIGIN}/`,
     emit,
     onCreated: (window) => capture.attach(window),
@@ -187,6 +189,12 @@ void app.whenReady().then(() => {
     onLoseFocus: () => shortcuts.setRecording(false),
   });
   const manager = windows;
+  startLoginItem({
+    settings,
+    api: app,
+    isPackaged: app.isPackaged,
+    execPath: process.execPath,
+  });
 
   if (devServerUrl) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {

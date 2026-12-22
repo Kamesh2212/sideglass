@@ -8,6 +8,7 @@ const DEFAULTS = {
   alwaysOnTop: true,
   shortcut: 'Control+Space',
   captureProtection: false,
+  startWithWindows: false,
   windowBounds: null,
   chatTarget: null,
 };

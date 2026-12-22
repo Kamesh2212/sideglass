@@ -16,6 +16,7 @@ const config: ForgeConfig = {
     // No code signing yet (none available): Windows SmartScreen shows an unknown-publisher warning.
     new MakerSquirrel({
       name: 'sideglass',
+      authors: 'Sideglass',
       setupExe: 'SideglassSetup.exe',
       setupIcon: 'assets/icon.ico',
     }),
