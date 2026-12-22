@@ -3,7 +3,7 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 10 (log, fuses, acceptance doc). 728 unit (2 skipped) and 71 e2e pass. Nothing active.
+- Last merged: issue 10 (log, fuses, acceptance doc). 728 unit (2 skipped) and 71 e2e pass. 11 active (dev-11).
 - Next: write brief 11 (installer, icon, start with Windows; `.claude/issues/11.md`). `test:e2e` now packages and checks fuses first.
 - Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
 - Open for the user: "Model" lines in DECISIONS.md; manual checks under "For the user"; real keys only in issue 10.
@@ -12,10 +12,9 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-(none)
+- 11: session local_5a34e067-e990-4386-9ac1-69e53c3998ac (dev-11), branch issue-11, Sonnet medium (standard packaging work). Brief `.claude/briefs/11.md`. User: "keep going and finish all the remaining issues one by one".
 
 ## Queue (top = next)
-11 Installer, icon, start with Windows
 
 ## For the user
 - Manual steps M1-M5 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
