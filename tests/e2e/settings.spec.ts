@@ -24,6 +24,17 @@ const DEFAULTS = {
   listenSystemAudio: true,
   microphoneDeviceId: null,
   transcriptRetentionDays: 0,
+  detectionEnabled: false,
+  detectionTypes: [
+    'direct_question',
+    'follow_up_question',
+    'technical_question',
+    'coding_question',
+    'system_design_question',
+    'clarification_request',
+  ],
+  detectionMinConfidence: 0.6,
+  detectionModel: null,
 };
 
 // The window manager saves the window's bounds too (tested in window.spec.ts); this test is about the other keys.
