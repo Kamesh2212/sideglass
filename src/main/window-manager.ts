@@ -27,6 +27,8 @@ export interface WindowManager {
   markQuitting(): void;
   /** Saves the bounds now. */
   flush(): void;
+  /** Moves and sizes the window to the default (centred) place, as on a first start. */
+  resetPosition(): void;
 }
 
 /**
@@ -171,5 +173,10 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       saveBounds();
     },
     flush: saveBounds,
+    resetPosition() {
+      if (!win || win.isDestroyed()) return;
+      if (win.isMinimized()) win.restore();
+      applyExactBounds(win, restoreBounds(null, screen.getAllDisplays(), screen.getPrimaryDisplay()));
+    },
   };
 }

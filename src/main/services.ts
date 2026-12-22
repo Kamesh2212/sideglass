@@ -11,6 +11,7 @@ import { createConversationRepository, type ConversationRepository } from '../se
 import { createHistoryKey, type HistoryKey } from '../services/storage/history-key';
 import { createModelCacheRepository } from '../services/storage/model-cache-repository';
 import type { ChatEvent } from '../shared/chat';
+import type { ProviderId } from '../shared/providers';
 import { createProviderKeys, type ProviderKeys } from './provider-keys';
 import { createSafeStorageCipher } from './safe-storage-cipher';
 import type { SettingsService } from './settings-service';
@@ -23,6 +24,8 @@ export interface ServicesOptions {
   safeStorage: Parameters<typeof createSafeStorageCipher>[0];
   settings: SettingsService;
   emit: (name: 'chat:event', payload: ChatEvent) => void;
+  /** Provider failures, as codes only. */
+  onProviderFailure?: (area: 'chat' | 'models', provider: ProviderId, code: string) => void;
 }
 
 export interface Services {
@@ -74,6 +77,7 @@ export function createServices(options: ServicesOptions): Services {
     providers: aiProviders,
     cache: createModelCacheRepository(database),
     now: Date.now,
+    onFailure: (provider, code) => options.onProviderFailure?.('models', provider, code),
   });
   models = catalog;
   const chat = createChatService({
@@ -83,6 +87,7 @@ export function createServices(options: ServicesOptions): Services {
     settings,
     emit: options.emit,
     now: Date.now,
+    onFailure: (provider, code) => options.onProviderFailure?.('chat', provider, code),
   });
   return { providerKeys, history, conversations, models: catalog, chat };
 }

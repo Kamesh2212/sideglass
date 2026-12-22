@@ -40,6 +40,8 @@ export interface ChatServiceOptions {
   emit: (name: 'chat:event', payload: ChatEvent) => void;
   now: () => number;
   timers?: Timers;
+  /** A reply ended as failed. Codes only: never text. */
+  onFailure?: (provider: ProviderId, code: ErrorCode) => void;
 }
 
 export interface SendRequest {
@@ -232,6 +234,7 @@ export function createChatService(options: ChatServiceOptions): ChatService {
       if (isGone(error)) return null;
       message = failedFallback(a);
     }
+    if (outcome.status === 'failed') options.onFailure?.(a.provider, outcome.errorCode ?? 'unknown');
     emit({ type: 'finished', message });
     return message;
   }
