@@ -70,4 +70,36 @@ export const MIGRATIONS: readonly Migration[] = [
       db.exec('ALTER TABLE messages ADD COLUMN stop_reason TEXT');
     },
   },
+  {
+    version: 5,
+    name: 'sessions',
+    up(db) {
+      db.exec(`CREATE TABLE sessions (
+        id TEXT PRIMARY KEY,
+        title BLOB NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('starting', 'listening', 'paused', 'stopping', 'completed', 'error')),
+        mode_id TEXT,
+        provider TEXT,
+        model TEXT,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      ) STRICT`);
+      db.exec('CREATE INDEX sessions_started_at ON sessions (started_at)');
+      db.exec(`CREATE TABLE transcript_segments (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL,
+        source TEXT NOT NULL CHECK (source IN ('microphone', 'system')),
+        speaker TEXT,
+        text BLOB NOT NULL,
+        start_ms INTEGER NOT NULL,
+        end_ms INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        UNIQUE (session_id, seq)
+      ) STRICT`);
+      db.exec('CREATE INDEX transcript_segments_session_seq ON transcript_segments (session_id, seq)');
+    },
+  },
 ];

@@ -64,8 +64,10 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
     return next;
   }
 
+  /** Conversations and listening sessions: both are encrypted with the key, so both count as "data to protect". */
   const conversationCount = (): number =>
-    (db.prepare('SELECT COUNT(*) AS n FROM conversations').get() as { n: number }).n;
+    (db.prepare('SELECT COUNT(*) AS n FROM conversations').get() as { n: number }).n +
+    (db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n;
 
   function readCheck(): Uint8Array | null {
     const row = db.prepare('SELECT value FROM crypto_check WHERE id = 1').get() as { value: Uint8Array } | undefined;
@@ -148,6 +150,8 @@ export function createHistoryKey(options: HistoryKeyOptions): HistoryKey {
     try {
       db.exec('BEGIN IMMEDIATE');
       try {
+        db.exec('DELETE FROM transcript_segments');
+        db.exec('DELETE FROM sessions');
         db.exec('DELETE FROM messages');
         db.exec('DELETE FROM conversations');
         db.exec('DELETE FROM crypto_check');

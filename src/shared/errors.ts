@@ -22,6 +22,9 @@ export const ERROR_CODES = [
   'audio_device_lost',
   'audio_unavailable',
   'audio_loopback_unsupported',
+  // Listening sessions (issue 14)
+  'session_invalid_state',
+  'no_audio_source',
   // Provider errors (issue 06)
   'invalid_key',
   'access_denied',
