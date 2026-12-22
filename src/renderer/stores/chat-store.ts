@@ -28,7 +28,8 @@ interface ChatState {
   modelFocusTick: number;
   /** Loads the latest conversation and the last used model, and listens for events. Returns the stop function. */
   init(): () => void;
-  send(text: string): Promise<boolean>;
+  /** `imageId` is an image held by the main process (issue 18); it is used up by this send. */
+  send(text: string, imageId?: string): Promise<boolean>;
   stop(): Promise<void>;
   retry(): Promise<void>;
   newChat(): void;
@@ -172,7 +173,7 @@ export const useChatStore = create<ChatState>((set, get) => {
       };
     },
 
-    send(text) {
+    send(text, imageId) {
       const trimmed = text.trim();
       const { runningId, conversation, target } = get();
       if (!trimmed || runningId) return Promise.resolve(false);
@@ -183,6 +184,7 @@ export const useChatStore = create<ChatState>((set, get) => {
             provider: target.provider,
             model: target.model,
             text,
+            ...(imageId ? { imageId } : {}),
           }),
         (messages) => messages,
       );

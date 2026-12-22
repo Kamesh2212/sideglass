@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { SHORTCUT_LABELS, SHORTCUT_NAMES } from '../../shared/shortcut';
 import { ListenNotice } from '../components/ListenNotice';
 import { ListeningBanner } from '../components/ListeningBanner';
+import { ScreenDialogs } from '../components/ScreenDialogs';
 import { TitleBar } from '../components/TitleBar';
 import { useCompactBehaviour } from '../lib/use-compact-behaviour';
 import { useChatStore } from '../stores/chat-store';
@@ -12,6 +13,7 @@ import { useConversationsStore } from '../stores/conversations-store';
 import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useSessionsStore } from '../stores/sessions-store';
 import { useSettingsStore } from '../stores/settings-store';
+import { useScreenStore } from '../stores/screen-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
 import { ConversationsView } from '../views/ConversationsView';
@@ -40,6 +42,7 @@ export function App() {
   useEffect(() => useAnswersStore.getState().init(), []);
 
   useEffect(() => useModesStore.getState().init(), []);
+  useEffect(() => useScreenStore.getState().init(), []);
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
 
@@ -61,6 +64,7 @@ export function App() {
       <TitleBar slim={collapsed} />
       {!collapsed && <ListeningBanner />}
       {view !== 'listening' && !collapsed && <ListenNotice />}
+      <ScreenDialogs />
       {error && (
         <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {error}

@@ -14,7 +14,7 @@ interface AnswersState {
   /** Loads the stored responses of a session. */
   load(sessionId: string): Promise<void>;
   /** A detected question (`eventId`) or a typed one (`question`). */
-  start(request: { sessionId: string; eventId?: string; question?: string }): Promise<boolean>;
+  start(request: { sessionId: string; eventId?: string; question?: string; imageId?: string }): Promise<boolean>;
   refine(responseId: string, kind: RefineKind, text?: string): Promise<boolean>;
   stop(sessionId: string): Promise<void>;
 }

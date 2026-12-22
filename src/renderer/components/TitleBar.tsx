@@ -3,6 +3,7 @@ import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { isSessionActive, useSessionsStore } from '../stores/sessions-store';
 import { CaptureChip } from './CaptureChip';
+import { ScreenChip } from './ScreenChip';
 import { ListeningBanner } from './ListeningBanner';
 import { focusRing } from './chat/styles';
 import { GearIcon, HideIcon, MinimiseIcon } from './icons';
@@ -50,6 +51,7 @@ export function TitleBar({ slim = false }: { slim?: boolean }) {
           </span>
         )}
         {capture?.active && <span>Capture: hidden</span>}
+        <ScreenChip />
       </header>
     );
   }
@@ -68,7 +70,8 @@ export function TitleBar({ slim = false }: { slim?: boolean }) {
           Click-through on{clickThroughKey ? ` (${shortKeyLabel(clickThroughKey)})` : ''}
         </span>
       )}
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1">
+        <ScreenChip />
         <CaptureChip />
       </div>
       <div className="flex items-center gap-0.5">

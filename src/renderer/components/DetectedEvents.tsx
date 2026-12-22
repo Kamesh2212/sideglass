@@ -5,6 +5,7 @@ import { NO_ANSWERS, threadOfEvent, threadOfRoot, typedRoots, useAnswersStore } 
 import { useDetectionStore } from '../stores/detection-store';
 import { AnswerThread } from './AnswerThread';
 import { ModeSelect } from './ModeSelect';
+import { ScreenButtons } from './ScreenButtons';
 import { focusRing, secondaryButton } from './chat/styles';
 
 const UNREADABLE = '[This question could not be read.]';
@@ -125,9 +126,10 @@ export function AskBox({ sessionId }: { sessionId: string }) {
     <form
       onSubmit={submit}
       data-testid="ask-form"
-      className="flex shrink-0 gap-1.5 border-t border-neutral-200 px-3 py-2 dark:border-neutral-700"
+      className="flex shrink-0 flex-wrap gap-1.5 border-t border-neutral-200 px-3 py-2 dark:border-neutral-700"
     >
       <ModeSelect />
+      <ScreenButtons target={{ kind: 'session', sessionId }} />
       <input
         type="text"
         data-testid="ask-input"
@@ -136,7 +138,7 @@ export function AskBox({ sessionId }: { sessionId: string }) {
         maxLength={MAX_QUESTION_LENGTH}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className={`min-w-0 flex-1 rounded border border-neutral-400 bg-white px-2 py-1 text-sm dark:border-neutral-500 dark:bg-neutral-900 ${focusRing}`}
+        className={`min-w-40 flex-1 rounded border border-neutral-400 bg-white px-2 py-1 text-sm dark:border-neutral-500 dark:bg-neutral-900 ${focusRing}`}
       />
       <button type="submit" data-testid="ask-send" className={secondaryButton} disabled={text.trim() === ''}>
         Ask
