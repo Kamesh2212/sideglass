@@ -81,7 +81,7 @@ import { resolveUpdateFeed } from './update-guard';
 import { createUpdateHandlers } from './ipc/update-handlers';
 import { EventEmitter } from 'node:events';
 import { deleteUserDataIfChosen, readUninstallPolicy, writeUninstallPolicy } from './uninstall-policy';
-import { HIDDEN_ARG, startLoginItem } from './login-item';
+import { HIDDEN_ARG, loginItemLaunch, startLoginItem } from './login-item';
 import { installTestHooks, type TestHooks } from './test-hooks';
 import { buildTrayMenuTemplate, createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
@@ -109,7 +109,12 @@ import { createSettingsRepository } from '../services/storage/settings-repositor
 if (squirrelHandled) {
   onSquirrelEvent(
     process.argv,
-    () => app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+    () => {
+      // Both kinds of entry: the versioned executable (older installs) and the stable Update.exe.
+      const stable = loginItemLaunch(process.execPath, updateExePath(process.execPath));
+      app.setLoginItemSettings({ openAtLogin: false, ...loginItemLaunch(process.execPath, null) });
+      app.setLoginItemSettings({ openAtLogin: false, ...stable });
+    },
     // Squirrel cannot ask, so the choice was stored earlier (Settings > Data). The guard never lets this touch
     // anything but the data folder directly inside %APPDATA%.
     () => deleteUserDataIfChosen(app.getPath('userData'), { appData: process.env.APPDATA ?? app.getPath('appData') }),
@@ -547,6 +552,7 @@ void app.whenReady().then(() => {
     api: app,
     isPackaged: app.isPackaged,
     execPath: process.execPath,
+    updateExe: fs.existsSync(updateExe) ? updateExe : null,
   });
 
   if (devServerUrl) {
