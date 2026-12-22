@@ -1,3 +1,4 @@
+import squirrelHandled from 'electron-squirrel-startup';
 import {
   app,
   dialog,
@@ -41,6 +42,7 @@ import { createSettingsService } from './settings-service';
 import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
+import { onSquirrelEvent } from './squirrel';
 import { createTray, type TrayHandle } from './tray';
 import { resolveUserDataOverride } from './user-data';
 import { createWindowManager, type WindowManager } from './window-manager';
@@ -49,6 +51,14 @@ import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
 import { PROVIDER_IDS } from '../shared/providers';
 import { createSettingsRepository } from '../services/storage/settings-repository';
+
+// A Squirrel install/update/uninstall run: shortcuts are made or removed by the module above, which quits the app.
+// Nothing below may touch the window, the database or shortcuts in that case.
+if (squirrelHandled) {
+  onSquirrelEvent(process.argv, () =>
+    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+  );
+}
 
 // Before anything can read them: the AI SDKs honour OPENAI_* and ANTHROPIC_* (address, headers, log level).
 removeAiEnvironment(process.env);
@@ -78,7 +88,9 @@ let tray: TrayHandle | null = null;
 let showWhenReady = false;
 
 // One running copy only. Taken before the database is opened, so a second copy never touches the data folder.
-if (!app.requestSingleInstanceLock()) {
+if (squirrelHandled) {
+  // Quitting is in progress.
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -103,7 +115,7 @@ function startupErrorText(error: unknown): string {
 }
 
 void app.whenReady().then(() => {
-  if (!app.hasSingleInstanceLock()) return;
+  if (squirrelHandled || !app.hasSingleInstanceLock()) return;
   initLog(createLogger({ filePath: path.join(app.getPath('userData'), 'logs', 'sideglass.log') }));
   log.info('app', 'start', {
     version: app.getVersion(),
