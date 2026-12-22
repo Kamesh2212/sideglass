@@ -6,12 +6,14 @@ import { TitleBar } from '../components/TitleBar';
 import { useCompactBehaviour } from '../lib/use-compact-behaviour';
 import { useChatStore } from '../stores/chat-store';
 import { useConversationsStore } from '../stores/conversations-store';
+import { useSessionHistoryStore } from '../stores/session-history-store';
 import { useSessionsStore } from '../stores/sessions-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
 import { HomeView } from '../views/HomeView';
 import { ConversationsView } from '../views/ConversationsView';
 import { ListeningView } from '../views/ListeningView';
+import { SessionView } from '../views/SessionView';
 import { SettingsView } from '../views/SettingsView';
 
 export function App() {
@@ -27,6 +29,7 @@ export function App() {
   useEffect(() => useSettingsStore.getState().init(), []);
   // Keeps the list of conversations current, and closes the open one when it was deleted.
   useEffect(() => useConversationsStore.getState().init(), []);
+  useEffect(() => useSessionHistoryStore.getState().init(), []);
   // The listening state, live lines and the banner: always current, in every view.
   useEffect(() => useSessionsStore.getState().init(), []);
   // Listens from the start, so a reply keeps arriving while Settings is open.
@@ -82,6 +85,8 @@ export function App() {
           <ConversationsView />
         ) : view === 'listening' ? (
           <ListeningView />
+        ) : view === 'session' ? (
+          <SessionView />
         ) : (
           <HomeView />
         )}
