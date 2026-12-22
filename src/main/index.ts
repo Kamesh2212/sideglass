@@ -26,6 +26,7 @@ import { createAppHandlers, parseWindowsBuild } from './ipc/app-handlers';
 import { createAudioHandlers } from './ipc/audio-handlers';
 import { createTranscriptionHandlers } from './ipc/transcription-handlers';
 import { createSessionHandlers } from './ipc/session-handlers';
+import { createMicTestHandlers } from './ipc/mic-test-handlers';
 import { createCaptureHandlers } from './ipc/capture-handlers';
 import { clearAllData } from './clear-data';
 import { createChatHandlers } from './ipc/chat-handlers';
@@ -58,6 +59,8 @@ import { createAudioCaptureService } from '../services/audio/audio-capture-servi
 import { resolveRealtimeUrl } from '../services/ai/endpoints';
 import { createOpenAIRealtimeProvider } from '../services/transcription/openai-realtime';
 import { createTranscriptionService, type TranscriptionService } from '../services/transcription/transcription-service';
+import { createMicTest } from '../services/sessions/mic-test';
+import { purgeExpiredSessions } from '../services/sessions/retention';
 import { createSessionManager, type SessionManager } from '../services/sessions/session-manager';
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
@@ -271,6 +274,28 @@ void app.whenReady().then(() => {
     onFailure: (area, code) => log.warn('sessions', code, { area }),
   });
   sessionManager = sessionsManager;
+  const micTest = createMicTest({
+    audio,
+    isBusy: () => sessionsManager.isActive(),
+    deviceId: () => settings.get().microphoneDeviceId,
+    emit: (level, active) => emit('audio:level', { level, active }),
+  });
+  // Retention: sessions that ended too long ago are deleted at start-up and whenever the setting changes.
+  const purgeSessions = () => {
+    try {
+      const removed = purgeExpiredSessions(sessions, settings.get().transcriptRetentionDays, Date.now());
+      if (removed > 0) {
+        log.info('sessions', 'purged', { count: removed });
+        emit('conversations:changed', undefined);
+      }
+    } catch {
+      log.warn('sessions', 'purge_failed');
+    }
+  };
+  purgeSessions();
+  settings.onChange((next, previous) => {
+    if (next.transcriptRetentionDays !== previous.transcriptRetentionDays) purgeSessions();
+  });
   startAudioProbe({ isPackaged: app.isPackaged, env: process.env, audio, getMetrics: () => app.getAppMetrics() });
   windows = createWindowManager({
     settings,
@@ -363,10 +388,12 @@ void app.whenReady().then(() => {
         },
       ),
       ...createAudioHandlers(audio),
+      ...createMicTestHandlers(micTest),
       ...createTranscriptionHandlers(transcription),
       ...createSessionHandlers({
         repo: sessions,
         manager: sessionsManager,
+        beforeStart: () => micTest.stop(),
         ensureReady: () => void history.cipher(),
         chooseFile: async (defaultName, format) => {
           const options = {

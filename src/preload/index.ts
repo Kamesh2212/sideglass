@@ -90,6 +90,8 @@ const api: SideglassApi = {
     stop: (source) => invoke('audio:stop', { source }),
     status: () => invoke('audio:status', undefined),
     onStatus: (listener) => subscribe('audio:status', listener),
+    testLevel: (active) => invoke('audio:testLevel', { active }),
+    onLevel: (listener) => subscribe('audio:level', listener),
   },
   transcription: {
     start: (sessionId) => invoke('transcription:start', { sessionId }),

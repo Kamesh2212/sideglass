@@ -164,6 +164,7 @@ describe('emitter', () => {
       'chat:event',
       'conversations:changed',
       'audio:status',
+      'audio:level',
       'transcription:segment',
       'transcription:status',
       'sessions:state',

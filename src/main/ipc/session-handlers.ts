@@ -26,6 +26,8 @@ export interface SessionHandlerDeps {
   /** Resolves with the chosen path, or null when the user cancelled. */
   chooseFile: (defaultName: string, format: ExportFormat) => Promise<string | null>;
   writeFile: (path: string, text: string) => Promise<void>;
+  /** Runs before a start: the microphone test releases the microphone. */
+  beforeStart?: () => Promise<void>;
   /** The list of past sessions changed (renamed or deleted). */
   onChanged: () => void;
   now: () => Date;
@@ -34,7 +36,10 @@ export interface SessionHandlerDeps {
 export function createSessionHandlers(deps: SessionHandlerDeps): Pick<Handlers, SessionChannels> {
   const { repo, manager } = deps;
   return {
-    'sessions:start': () => manager.start(),
+    'sessions:start': async () => {
+      await deps.beforeStart?.();
+      return manager.start();
+    },
     'sessions:pause': () => manager.pause(),
     'sessions:resume': () => manager.resume(),
     'sessions:stop': () => manager.stop(),

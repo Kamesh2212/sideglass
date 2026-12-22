@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { CaptureStatus } from '../../shared/capture';
 import type { AppInfo, ShortcutStatuses } from '../../shared/ipc';
 import type { ShortcutName } from '../../shared/shortcut';
-import type { Settings } from '../../shared/settings';
+import type { RendererSettingsPatch, Settings } from '../../shared/settings';
 
 interface SettingsState {
   settings: Settings | null;
@@ -27,6 +27,13 @@ interface SettingsState {
   setStartWithWindows(on: boolean): Promise<void>;
   setOpacity(percent: number): Promise<void>;
   setCompactMode(on: boolean): Promise<void>;
+  /** The Listening section: sources, microphone, retention. */
+  updateListening(
+    patch: Pick<
+      RendererSettingsPatch,
+      'listenMicrophone' | 'listenSystemAudio' | 'microphoneDeviceId' | 'transcriptRetentionDays'
+    >,
+  ): Promise<void>;
   changeShortcut(name: ShortcutName, accelerator: string): Promise<boolean>;
   setShortcutError(error: { name: ShortcutName; message: string } | null): void;
   /** Reads the state back from the window again. */
@@ -103,6 +110,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async setCompactMode(on) {
     const result = await window.sideglass.settings.update({ compactMode: on });
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async updateListening(patch) {
+    const result = await window.sideglass.settings.update(patch);
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

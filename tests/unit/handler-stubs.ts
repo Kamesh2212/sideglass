@@ -54,6 +54,7 @@ export const otherHandlerStubs: Pick<
   | 'audio:start'
   | 'audio:stop'
   | 'audio:status'
+  | 'audio:testLevel'
   | 'transcription:start'
   | 'transcription:stop'
   | 'transcription:status'
@@ -108,6 +109,7 @@ export const otherHandlerStubs: Pick<
   'audio:start': () => audioStatus,
   'audio:stop': () => audioStatus,
   'audio:status': () => audioStatus,
+  'audio:testLevel': () => undefined,
   'transcription:start': () => transcriptionStatus,
   'transcription:stop': () => transcriptionStatus,
   'transcription:status': () => transcriptionStatus,

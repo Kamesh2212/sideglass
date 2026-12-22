@@ -148,6 +148,9 @@ export const contract = {
   'audio:start': { request: AudioStartRequestSchema, response: AudioStatusSchema },
   'audio:stop': { request: AudioStopRequestSchema, response: AudioStatusSchema },
   'audio:status': { request: z.undefined(), response: AudioStatusSchema },
+  // Microphone test (issue 14): a level meter for 5 seconds on the chosen microphone. Levels arrive as `audio:level`;
+  // nothing is stored or sent to any provider. Fails with `busy` while a session listens, or an `audio_*` code.
+  'audio:testLevel': { request: z.strictObject({ active: z.boolean() }), response: z.undefined() },
   // Live transcription (issue 13). Starts listening to the running audio sources; each source opens its own stream when
   // its first frame arrives. Segments and failures arrive as events; a stream that fails stops alone, audio keeps going.
   'transcription:start': { request: TranscriptionStartRequestSchema, response: TranscriptionStatusSchema },
@@ -189,6 +192,8 @@ export const events = {
   // After a conversation was created, renamed or deleted, or all data was cleared. The page reloads its list.
   'conversations:changed': z.undefined(),
   'audio:status': AudioStatusSchema,
+  // `level` is 0..1 (RMS of the last 100 ms). `active` is false once the test has ended (after 5 s, or stopped).
+  'audio:level': z.strictObject({ level: z.number().min(0).max(1), active: z.boolean() }),
   // Partials (`isFinal` false, `seq` 0) replace each other by `id`; each final arrives once with a rising `seq`.
   'transcription:segment': TranscriptSegmentSchema,
   'transcription:status': TranscriptionStatusSchema,
@@ -294,6 +299,8 @@ export interface SideglassApi {
     stop(source: AudioSource): Promise<Result<AudioStatus>>;
     status(): Promise<Result<AudioStatus>>;
     onStatus(listener: (status: AudioStatus) => void): () => void;
+    testLevel(active: boolean): Promise<Result<undefined>>;
+    onLevel(listener: (event: { level: number; active: boolean }) => void): () => void;
   };
   transcription: {
     start(sessionId: string): Promise<Result<TranscriptionStatus>>;
