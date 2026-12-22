@@ -3,7 +3,7 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 12 (audio capture: hidden capture window, mic + loopback, 16 kHz PCM16 frames). 790 unit (2 skipped), 82 e2e. Verdict: no native helper needed.
+- Last merged: issue 23 (opacity, click-through, compact bar, 8 named shortcuts) after 12 (audio capture). 816 unit (2 skipped), 90 e2e.
 - Next: milestone 3, issues 12-22 in order. Overnight: on report-started turns use `Agent` with `isolation: worktree` (start_session refused there). Merge locally after review; do not push.
 - Known: login item uses the versioned `app-x.y.z` exe path (breaks on update; fix with auto-update). Installer unsigned (SmartScreen warns).
 - Known: `trimmed` note lost after restart (in acceptance doc). Flake seen once: `shortcut.spec` AC5 notice test.
@@ -13,7 +13,7 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-- 23: session local_9feefb7e-0b62-47cb-b9c1-e6e028e1414d (dev-23), Sonnet medium (UI/window work, clear spec). Brief `.claude/briefs/23.md`.
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
@@ -30,6 +30,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 24 Automatic updates
 
 ## For the user
+- Try the 8 shortcuts system-wide, real click-through over another app, and the 64 px bar at 100%/125% scale (issue 23).
 - Code signing needs a certificate from the user (issue 24).
 - Manual steps M1-M6 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
 - Review the "Model" decisions in DECISIONS.md.
@@ -63,6 +64,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 10 / 1 / approved (full review of `log.ts`): architect rerun: 728 unit and 71 e2e pass (one flake on first run), fuse check ok.
 - 11 / 1 / approved (reviewed Squirrel gate in `index.ts`): architect rerun: 736 unit and 75 e2e pass.
 - 12 / 1 / approved (full review of `capture-permissions.ts`, `security.ts`): architect rerun 790 unit, 82 e2e. Notes for 13/14: loopback start can delay mic frames ~1 s (burst, no loss); e2e must never use `--use-fake-ui-for-media-stream` (bypasses permission handlers); permission-denied path only unit-tested.
+- 23 / 1 / approved (checked `test-hooks.ts` gate: unpackaged + SIDEGLASS_TEST_HOOKS=1 only): architect rerun 816 unit, 90 e2e. Shortcut IPC now a record of 8 named shortcuts.
 
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
