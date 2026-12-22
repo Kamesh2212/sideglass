@@ -17,11 +17,10 @@ Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill
   `gpt-transcribe` + server VAD unverified against the real service.
 
 ## Active (at most one)
-(none)
+- 17: session local_5702ee92-2128-412f-b130-b128d12f78bd (dev-17), Sonnet medium. Brief `.claude/briefs/17.md` (asks for a handover file if it nears the call limit).
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-17 Modes and structured technical answers
 18 Screen context: user-approved screenshots
 19 Meeting summaries and follow-ups
 20 Knowledge base
