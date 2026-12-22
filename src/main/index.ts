@@ -47,6 +47,7 @@ import { createChatHandlers } from './ipc/chat-handlers';
 import { createConversationHandlers } from './ipc/conversation-handlers';
 import { writeTextFileAtomic } from './export-file';
 import { createCredentialHandlers } from './ipc/credential-handlers';
+import { createSearchHandlers } from './ipc/search-handlers';
 import { createHistoryHandlers, withHistoryRefresh } from './ipc/history-handlers';
 import { createModelHandlers } from './ipc/model-handlers';
 import { createEmitter } from './ipc/emit';
@@ -220,6 +221,7 @@ void app.whenReady().then(() => {
     classifier,
     models: modelCatalog,
     chat,
+    search,
   } = createServices({
     database,
     userDataPath: app.getPath('userData'),
@@ -533,6 +535,7 @@ void app.whenReady().then(() => {
                 forgetSession();
                 // The key was replaced: the search index of the old one is dropped.
                 knowledgeService.invalidate();
+                search.drop();
                 emit('conversations:changed', undefined);
                 emit('knowledge:changed', undefined);
                 return state;
@@ -542,6 +545,7 @@ void app.whenReady().then(() => {
         (state) => {
           log.info('history', state.state === 'ready' ? 'ready' : `locked_${state.reason}`);
           knowledgeService.invalidate();
+          search.drop();
           emit('history:changed', state);
         },
       ),
@@ -588,6 +592,7 @@ void app.whenReady().then(() => {
         model: () => detectionModel(true),
       }),
       ...createNotesHandlers({ service: notes, ensureReady: () => void history.cipher() }),
+      ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({
         service: knowledgeService,
         ensureReady: () => void history.cipher(),
@@ -674,6 +679,7 @@ void app.whenReady().then(() => {
           clearKnowledge: () => {
             knowledgeRepo.deleteAll();
             knowledgeService.invalidate();
+            search.drop();
           },
           announce: async () => {
             log.info('data', 'cleared_all');

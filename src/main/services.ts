@@ -9,6 +9,8 @@ import type { AIImage, AIProvider } from '../services/ai/types';
 import { createAnswerRepository, type AnswerRepository } from '../services/storage/answer-repository';
 import { createKnowledgeService, type KnowledgeService } from '../services/knowledge/knowledge-service';
 import type { ParseBytes } from '../services/knowledge/parser-host';
+import { createSearchIndex, type SearchIndex } from '../services/search/search-index';
+import { watchWrites } from '../services/search/watch';
 import { createChatService, type ChatService } from '../services/chat/chat-service';
 import { createClassifier, type Classifier } from '../services/detection/classifier';
 import { createCredentialStore } from '../services/credentials/credential-store';
@@ -62,6 +64,8 @@ export interface Services {
   classifier: Classifier;
   models: ModelCatalog;
   chat: ChatService;
+  /** Issue 21: the in-memory search index; dropped on lock and clear. */
+  search: SearchIndex;
 }
 
 /** Creates the credential, history, AI and chat services, in the order they need each other. */
@@ -79,42 +83,59 @@ export function createServices(options: ServicesOptions): Services {
   });
   // Declared first: the history key re-encrypts the knowledge base when the history is cleared.
   let historyRef: HistoryKey | null = null;
-  const knowledge = createKnowledgeRepository({
-    db: database,
-    cipher: () => {
-      if (!historyRef) throw new Error('The history key is not ready.');
-      return historyRef.cipher();
-    },
-    now: Date.now,
-    newId: randomUUID,
-  });
+  // Filled in below, once the repositories exist; a write cannot happen before then.
+  let searchRef: SearchIndex | null = null;
+  const knowledge = watchWrites(
+    createKnowledgeRepository({
+      db: database,
+      cipher: () => {
+        if (!historyRef) throw new Error('The history key is not ready.');
+        return historyRef.cipher();
+      },
+      now: Date.now,
+      newId: randomUUID,
+    }),
+    () => searchRef?.markDirty('knowledge'),
+  );
   const history = createHistoryKey({ store: credentialStore, db: database, knowledge });
   historyRef = history;
-  const conversations = createConversationRepository({
-    db: database,
-    cipher: () => history.cipher(),
-    now: Date.now,
-    newId: randomUUID,
-  });
-  const sessions = createSessionRepository({
-    db: database,
-    cipher: () => history.cipher(),
-    now: Date.now,
-    newId: randomUUID,
-  });
+  const conversations = watchWrites(
+    createConversationRepository({
+      db: database,
+      cipher: () => history.cipher(),
+      now: Date.now,
+      newId: randomUUID,
+    }),
+    () => searchRef?.markDirty('conversations'),
+  );
+  const sessions = watchWrites(
+    createSessionRepository({
+      db: database,
+      cipher: () => history.cipher(),
+      now: Date.now,
+      newId: randomUUID,
+    }),
+    () => searchRef?.markDirty('sessions'),
+  );
   const detection = createDetectionRepository({
     db: database,
     cipher: () => history.cipher(),
     now: Date.now,
     newId: randomUUID,
   });
-  const answers = createAnswerRepository({
-    db: database,
-    cipher: () => history.cipher(),
-    now: Date.now,
-    newId: randomUUID,
-  });
-  const notes = createNotesRepository({ db: database, cipher: () => history.cipher(), now: Date.now });
+  const answers = watchWrites(
+    createAnswerRepository({
+      db: database,
+      cipher: () => history.cipher(),
+      now: Date.now,
+      newId: randomUUID,
+    }),
+    () => searchRef?.markDirty('sessions'),
+  );
+  const notes = watchWrites(
+    createNotesRepository({ db: database, cipher: () => history.cipher(), now: Date.now }),
+    () => searchRef?.markDirty('sessions'),
+  );
   const modes = createModeRepository({ db: database, now: Date.now, newId: randomUUID });
   try {
     answers.failInterrupted(); // a suggested answer left streaming by a crash or a power cut
@@ -158,6 +179,10 @@ export function createServices(options: ServicesOptions): Services {
     now: Date.now,
     onFailure: (provider, code) => options.onProviderFailure?.('chat', provider, code),
   });
+  const search = createSearchIndex({
+    sources: { conversations, sessions, answers, notes, knowledge },
+  });
+  searchRef = search;
   const classifier = createClassifier({
     providers: aiProviders,
     onFailure: (code) => options.onProviderFailure?.('detection', 'openai', code),
@@ -177,5 +202,6 @@ export function createServices(options: ServicesOptions): Services {
     classifier,
     models: catalog,
     chat,
+    search,
   };
 }

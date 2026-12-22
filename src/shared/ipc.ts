@@ -26,6 +26,7 @@ import {
   type ExportResult,
   type Message,
 } from './conversations';
+import { SearchRequestSchema, SearchResultSchema, type SearchRequest, type SearchResult } from './search';
 import { DetectedEventSchema, type DetectedEvent } from './detection';
 import {
   AnswerDeltaEventSchema,
@@ -243,6 +244,8 @@ export const contract = {
   // so their content never passes through the page. A file that cannot be used still becomes an item, with status
   // `failed` or `no_text` and a code. Fails with `knowledge_limit` (200 items) or `history_locked`. Every change also
   // arrives as `knowledge:changed`.
+  // Issue 21: the index lives in main, in memory; `history_locked` while the history is locked.
+  'search:query': { request: SearchRequestSchema, response: z.array(SearchResultSchema) },
   'knowledge:add': { request: z.undefined(), response: KnowledgeAddResultSchema },
   'knowledge:addNote': { request: KnowledgeAddNoteRequestSchema, response: KnowledgeItemSchema },
   'knowledge:updateNote': { request: KnowledgeUpdateNoteRequestSchema, response: KnowledgeItemSchema },
@@ -475,6 +478,9 @@ export interface SideglassApi {
     update(request: NotesUpdateRequest): Promise<Result<NotesRecord>>;
     onState(listener: (state: NotesState) => void): () => void;
     onUpdated(listener: (record: NotesRecord) => void): () => void;
+  };
+  search: {
+    query(request: SearchRequest): Promise<Result<SearchResult[]>>;
   };
   knowledge: {
     add(): Promise<Result<KnowledgeAddResult>>;

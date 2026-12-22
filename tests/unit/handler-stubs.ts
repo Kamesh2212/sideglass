@@ -87,6 +87,7 @@ export const otherHandlerStubs: Pick<
   | 'knowledge:rename'
   | 'knowledge:delete'
   | 'knowledge:preview'
+  | 'search:query'
   | 'modes:list'
   | 'modes:create'
   | 'modes:update'
@@ -182,6 +183,7 @@ export const otherHandlerStubs: Pick<
   },
   'knowledge:delete': () => null,
   'knowledge:preview': () => ({ preview: '', note: null }),
+  'search:query': () => [],
   'notes:generate': () => {
     throw new Error('not used in this test');
   },

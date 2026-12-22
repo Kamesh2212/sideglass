@@ -12,6 +12,12 @@ const MIN_PARTIAL_TOKENS = 150;
 const K1 = 1.2;
 const B = 0.75;
 
+/** The BM25 weight of one term in one document. `df` = documents holding the term, `docs` = all documents. */
+export function bm25Term(tf: number, df: number, docs: number, length: number, averageLength: number): number {
+  const idf = Math.log(1 + (docs - df + 0.5) / (df + 0.5));
+  return (idf * (tf * (K1 + 1))) / (tf + K1 * (1 - B + (B * length) / (averageLength || 1)));
+}
+
 /** One piece of the user's documents, as the prompt shows it. `marker` is what the model cites. */
 export interface KnowledgeSnippet {
   marker: string;
@@ -80,9 +86,7 @@ export function createIndex(chunks: readonly StoredChunk[]): RetrievalIndex {
           const tf = doc.terms.get(term);
           if (!tf) continue;
           matched++;
-          const n = frequency.get(term) ?? 0;
-          const idf = Math.log(1 + (docs.length - n + 0.5) / (n + 0.5));
-          score += (idf * (tf * (K1 + 1))) / (tf + K1 * (1 - B + (B * doc.length) / (average || 1)));
+          score += bm25Term(tf, frequency.get(term) ?? 0, docs.length, doc.length, average);
         }
         if (matched >= needed && score >= MIN_SCORE) scored.push({ doc, score, order });
       });
