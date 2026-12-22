@@ -20,6 +20,8 @@ interface SettingsState {
   init(): () => void;
   setAlwaysOnTop(on: boolean): Promise<void>;
   setStartWithWindows(on: boolean): Promise<void>;
+  setOpacity(percent: number): Promise<void>;
+  setCompactMode(on: boolean): Promise<void>;
   changeShortcut(accelerator: string): Promise<boolean>;
   setShortcutError(message: string | null): void;
   /** Reads the state back from the window again. */
@@ -74,6 +76,18 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   async setStartWithWindows(on) {
     const result = await window.sideglass.settings.update({ startWithWindows: on });
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async setOpacity(percent) {
+    const result = await window.sideglass.settings.update({ opacity: percent });
+    if (result.ok) set({ settings: result.value, error: null });
+    else set({ error: result.error.message });
+  },
+
+  async setCompactMode(on) {
+    const result = await window.sideglass.settings.update({ compactMode: on });
     if (result.ok) set({ settings: result.value, error: null });
     else set({ error: result.error.message });
   },

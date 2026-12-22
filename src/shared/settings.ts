@@ -14,9 +14,32 @@ const WindowBoundsSchema = z
  * One schema per key. They deliberately carry no `.default()`: in Zod 4 a `.partial()` of defaulted schemas would fill
  * the defaults back in, so an update of one key could reset the others. Defaults live in `DEFAULT_SETTINGS`.
  */
+export const MIN_OPACITY = 30;
+export const MAX_OPACITY = 100;
+
+/** Rounds to a whole percent and keeps it in 30..100, so the text stays readable. Not a number counts as 100. */
+export function clampOpacity(value: number): number {
+  if (!Number.isFinite(value)) return MAX_OPACITY;
+  return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, Math.round(value)));
+}
+
+const shortcutText = z.string().min(1).max(64);
+
 export const settingSchemas = {
   alwaysOnTop: z.boolean(),
-  shortcut: z.string().min(1).max(64),
+  /** The show/hide shortcut (`toggleWindow`). The other shortcuts below have their own keys. */
+  shortcut: shortcutText,
+  clickThroughShortcut: shortcutText,
+  moveUpShortcut: shortcutText,
+  moveDownShortcut: shortcutText,
+  moveLeftShortcut: shortcutText,
+  moveRightShortcut: shortcutText,
+  scrollUpShortcut: shortcutText,
+  scrollDownShortcut: shortcutText,
+  /** Window opacity in percent. Click-through is deliberately not a setting: it is always off at start. */
+  opacity: z.number().int().min(MIN_OPACITY).max(MAX_OPACITY),
+  /** Shrink the window to a bar until there is something to show. The saved bounds keep the full size. */
+  compactMode: z.boolean(),
   captureProtection: z.boolean(),
   startWithWindows: z.boolean(),
   windowBounds: WindowBoundsSchema,
@@ -33,6 +56,15 @@ export const SETTING_KEYS = Object.keys(settingSchemas) as SettingKey[];
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   alwaysOnTop: true,
   shortcut: 'Control+Space',
+  clickThroughShortcut: 'Control+Shift+Space',
+  moveUpShortcut: 'Control+Alt+Up',
+  moveDownShortcut: 'Control+Alt+Down',
+  moveLeftShortcut: 'Control+Alt+Left',
+  moveRightShortcut: 'Control+Alt+Right',
+  scrollUpShortcut: 'Control+Alt+PageUp',
+  scrollDownShortcut: 'Control+Alt+PageDown',
+  opacity: 100,
+  compactMode: false,
   captureProtection: false,
   startWithWindows: false,
   windowBounds: null,
@@ -49,6 +81,15 @@ export const SettingsPatchSchema = z
   .strictObject({
     alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
     shortcut: settingSchemas.shortcut.optional(),
+    clickThroughShortcut: settingSchemas.clickThroughShortcut.optional(),
+    moveUpShortcut: settingSchemas.moveUpShortcut.optional(),
+    moveDownShortcut: settingSchemas.moveDownShortcut.optional(),
+    moveLeftShortcut: settingSchemas.moveLeftShortcut.optional(),
+    moveRightShortcut: settingSchemas.moveRightShortcut.optional(),
+    scrollUpShortcut: settingSchemas.scrollUpShortcut.optional(),
+    scrollDownShortcut: settingSchemas.scrollDownShortcut.optional(),
+    opacity: settingSchemas.opacity.optional(),
+    compactMode: settingSchemas.compactMode.optional(),
     captureProtection: settingSchemas.captureProtection.optional(),
     startWithWindows: settingSchemas.startWithWindows.optional(),
     windowBounds: settingSchemas.windowBounds.optional(),
@@ -58,13 +99,16 @@ export const SettingsPatchSchema = z
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
 /**
- * Update from the renderer. `windowBounds` and `chatTarget` are written only by the main process. `shortcut` and `captureProtection`
+ * Update from the renderer. `windowBounds` and `chatTarget` are written only by the main process. Every shortcut and `captureProtection`
  * can fail to apply, so each has its own channel (`shortcut:change`, and `capture:set-enabled` in issue 04).
  */
 export const RendererSettingsPatchSchema = z
   .strictObject({
     alwaysOnTop: settingSchemas.alwaysOnTop.optional(),
     startWithWindows: settingSchemas.startWithWindows.optional(),
+    /** Any number is accepted and clamped to 30..100, so a slider can never put the window out of sight. */
+    opacity: z.number().transform(clampOpacity).optional(),
+    compactMode: settingSchemas.compactMode.optional(),
   })
   .refine(nonEmpty, NON_EMPTY);
 export type RendererSettingsPatch = z.infer<typeof RendererSettingsPatchSchema>;

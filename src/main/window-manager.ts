@@ -1,5 +1,6 @@
 import { BrowserWindow, nativeTheme, screen } from 'electron';
 import type { Emit } from './ipc/emit';
+import { clampOpacity } from '../shared/settings';
 import type { SettingsService } from './settings-service';
 import { MIN_SIZE, restoreBounds, toggleAction, windowBackground, type Rect } from './window-bounds';
 
@@ -102,8 +103,14 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     if (win && !win.isDestroyed()) win.setAlwaysOnTop(on, 'screen-saver');
   }
 
+  /** Percent to Electron's 0..1; the setting is already limited to 30..100. */
+  function applyOpacity(percent: number): void {
+    if (win && !win.isDestroyed()) win.setOpacity(clampOpacity(percent) / 100);
+  }
+
   settings.onChange((next, previous) => {
     if (next.alwaysOnTop !== previous.alwaysOnTop) applyAlwaysOnTop(next.alwaysOnTop);
+    if (next.opacity !== previous.opacity) applyOpacity(next.opacity);
   });
 
   return {
@@ -135,6 +142,7 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
       win = created;
       options.onCreated(created);
       applyAlwaysOnTop(settings.get().alwaysOnTop);
+      applyOpacity(settings.get().opacity);
 
       created.once('ready-to-show', () => {
         if (!options.startHidden) show();
