@@ -13,11 +13,10 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-(none)
+- 13: session local_cdcc1cb2-e443-49db-9560-850869a57031 (dev-13), Sonnet high (Hard: realtime protocol, reconnect). Brief `.claude/briefs/13.md`.
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-13 Streaming transcription adapter
 14 Sessions, transcript storage and listening UI
 15 Question detection
 16 Context manager, prompt engine and live answers
