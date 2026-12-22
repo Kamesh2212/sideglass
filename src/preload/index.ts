@@ -138,6 +138,12 @@ const api: SideglassApi = {
     get: () => invoke('uninstall:get', undefined),
     set: (policy) => invoke('uninstall:set', { policy }),
   },
+  update: {
+    status: () => invoke('update:status', undefined),
+    check: () => invoke('update:check', undefined),
+    restart: () => invoke('update:restart', undefined),
+    onChanged: (listener) => subscribe('update:changed', listener),
+  },
   theme: {
     get: () => invoke('theme:get', undefined),
     onChanged: (listener) => subscribe('theme:changed', listener),

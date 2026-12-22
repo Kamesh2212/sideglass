@@ -78,6 +78,7 @@ describe('settings repository (AC3)', () => {
       summarizeOnStop: false,
       theme: 'system',
       crashReports: false,
+      autoUpdate: false,
     });
   });
 

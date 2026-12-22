@@ -1,5 +1,6 @@
 import { ApiKeySettings } from '../components/ApiKeySettings';
 import { HistoryNotice } from '../components/HistoryNotice';
+import { UpdateSettings } from '../components/UpdateSettings';
 import { DataSettings } from '../components/DataSettings';
 import { DiagnosticsSettings } from '../components/DiagnosticsSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
@@ -155,6 +156,8 @@ export function SettingsView() {
       <CaptureSettings />
 
       <DiagnosticsSettings />
+
+      <UpdateSettings />
 
       <DataSettings />
 

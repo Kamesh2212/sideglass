@@ -117,6 +117,34 @@ meeting or real hardware, steps below; **needs unlocked desktop** = rerun `npm r
 | 22.5 | Opt-in local crash reports | unit `crash-reports` (off by default writes nothing; name and code only, never the message); e2e `crash-reports.spec` (off by default; with it on, a forced renderer crash writes exactly one line) | pass | 2026-12-22 |
 | 22.6 | Flaky e2e tests made reliable | `audio.spec` sandbox test waits for the capture window and its bridge; `overlay.spec` AC3 and AC5 and `lifecycle.spec` AC4 poll the real condition instead of reading once; three full runs (below) | pass: three consecutive full runs where only the 4 locked-desktop tests failed (161 pass each time) | 2026-12-22 |
 
+## Issue 24: automatic updates
+
+| AC | Check | Result |
+| --- | --- | --- |
+| 1 | `tests/unit/updater.test.ts` (off by default, 30 s and 6 h schedule, manual check, feed URL, fake updater); e2e `update.spec` | pass |
+| 2 | e2e `update.spec`: notice, Later, Restart now disabled while listening (and `busy` from the API), no restart on its own | pass |
+| 3 | `tests/unit/login-item.test.ts`: stable `Update.exe --processStart Sideglass.exe --process-start-args --hidden`, old entry migrated or removed | pass |
+| 4 | `tests/unit/update-guard.test.ts`: feed host allowed only while updates are on; test feed only `http://127.0.0.1:<port>/` | pass |
+| 5 | `docs/releasing.md` written; `npm run make` run for versions 0.1.0 and 0.1.1 (each gives `RELEASES`, full nupkg, `SideglassSetup.exe`, no delta) | pass |
+| 5 | Local N -> N+1 update on this PC | **not run: user step** |
+
+Why the local update run was not done here: Squirrel's `SideglassSetup.exe` always installs into the real
+`%LOCALAPPDATA%\sideglass` and writes a Start menu shortcut and an uninstall entry, and Start with Windows writes the real
+`HKCU` Run key. A throwaway location is not possible, so it is left for you:
+1. Build N and N+1 as in `docs/releasing.md` (bump the version, `npm run make`, copy the three files to two folders).
+2. Serve N+1's folder: `npx http-server <folder> -p 5123`. Install N: `SideglassSetup.exe --silent`.
+3. Start the installed app with `SIDEGLASS_UPDATE_FEED_TEST=http://127.0.0.1:5123/`, add a note or a conversation, turn on
+   Settings > Updates, turn on Start with Windows, press "Check for updates". Expect "Update ready - restart to apply".
+4. "Restart now". Expect version N+1 in Settings, the conversation still there, and in Task Manager > Startup an entry
+   that runs `Update.exe` (not `app-x.y.z\Sideglass.exe`).
+5. Uninstall (`Update.exe --uninstall -s` or Settings > Apps). Expect the Start with Windows entry gone.
+6. Error codes: with the server stopped the result reads `update_offline`; with an empty folder, `update_no_release`.
+
+Verified on 2026-12-22: `https://github.com/Kamesh2212/sideglass/releases/latest/download/RELEASES` answers 404 (no release
+exists), so a real check today ends in `update_no_release`. Whether Squirrel follows GitHub's redirect for the real feed
+is **unverified** until a first release is published; if it fails, the fallback is a plain static folder on any HTTPS host
+(change `UPDATE_FEED_URL`).
+
 ## Soak run (60 minutes)
 Run: `npm run package`, then `npm run soak` (`scripts/soak-session.mjs`) on 2026-12-22, 60 minutes, real time. The app
 listened to Chromium's fake microphone with a fake realtime transcription server and fake model answers, all on this PC.
@@ -169,7 +197,7 @@ Never type keys into a chat: enter them in Settings yourself.
   folder. If Windows or another tool deletes that file, uninstall keeps the data.
 - `gpt-transcribe` with server VAD and the error code names of the real transcription service are unverified.
 - OpenAI small-model ids for detection are unconfirmed; detection falls back to the chat model.
-- The login item path breaks on an app update (fixed in issue 24); the installer is not code signed.
+- The installer is not code signed (see `docs/releasing.md`).
 - The `trimmed` note of a long chat is lost after a restart.
 - Real `desktopCapturer` with window hide and restore has only been run through the test hook; a failed `askScreen` is
   only logged.

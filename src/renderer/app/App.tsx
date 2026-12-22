@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { SHORTCUT_LABELS, SHORTCUT_NAMES } from '../../shared/shortcut';
 import { JumpEffect } from '../components/JumpEffect';
 import { useSearchStore } from '../stores/search-store';
+import { UpdateNotice } from '../components/UpdateNotice';
+import { useUpdateStore } from '../stores/update-store';
 import { ListenNotice } from '../components/ListenNotice';
 import { ListeningBanner } from '../components/ListeningBanner';
 import { ScreenDialogs } from '../components/ScreenDialogs';
@@ -38,6 +40,7 @@ export function App() {
 
   useEffect(() => useSettingsStore.getState().init(), []);
   useEffect(() => useThemeStore.getState().init(), []);
+  useEffect(() => useUpdateStore.getState().init(), []);
   // Keeps the list of conversations current, and closes the open one when it was deleted.
   useEffect(() => useConversationsStore.getState().init(), []);
   useEffect(() => useSessionHistoryStore.getState().init(), []);
@@ -85,6 +88,7 @@ export function App() {
       <TitleBar slim={collapsed} />
       {!collapsed && <ListeningBanner />}
       {view !== 'listening' && !collapsed && <ListenNotice />}
+      {!collapsed && <UpdateNotice />}
       <ScreenDialogs />
       <JumpEffect />
       {error && (
