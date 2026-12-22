@@ -10,6 +10,7 @@ const config: ForgeConfig = {
     executableName: 'Sideglass',
     asar: true,
     icon: 'assets/icon',
+    win32metadata: { CompanyName: 'Sideglass', FileDescription: 'Sideglass', ProductName: 'Sideglass' },
     extraResource: ['assets'],
   },
   makers: [
