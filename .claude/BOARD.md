@@ -2,26 +2,28 @@
 Owned by the architect. Update after every change of state.
 
 ## Resume here
-Updated 2026-12-22 (overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Milestone 3 (meeting assistant, issues 12-24) in progress. Merged tonight: 12 audio, 23 overlay, 13 transcription, 14 sessions, 15 detection, 16 live answers, 17 modes, 18 screen context, 19 notes, 20 knowledge, 21 search/themes/diagnostics.
-  Last rerun: 1330 unit (2 skipped), 155/160 e2e (4 locked-desktop + 1 flake). Active: 22 (see Active).
-- Next: review 22 when it reports. While the PC is locked, those 4 e2e fail; judge only new failures, merge, write the next brief from `.claude/issues/<n>.md` and start it. Briefs 12, 13, 14, 23 show the format. Order after 14: 15, 16, 17, 18, 19, 20, 21, 22, 24.
-- User asleep; said "keep working on issues one by one". Merge locally after review; never push unless asked.
-- Review routine: read report, check the risky file, `npx prettier --write .` in the worktree (CRLF noise), then
-  `npm run check` and full `npm run test:e2e` there; merge --no-ff; board; remove worktree (folder delete often fails:
-  harmless) and branch.
-- Traps: `start_session` works on user turns and on side-session event turns that follow; if refused use `Agent` with
-  `isolation: worktree`. Tell devs to fast-forward to local `main` first (worktrees were cut from an old base).
-  e2e must not use `--use-fake-ui-for-media-stream`. Save files as UTF-8.
-- Known: login item path breaks on update (fix in 24); installer unsigned; `trimmed` note lost after restart;
-  `gpt-transcribe` + server VAD unverified against the real service.
+Updated 2026-12-22 (end of overnight run). Architect: follow the `lean-architect` skill; project role files win where they differ.
+- **Milestone 3 is complete**: issues 12-24 all merged locally (last `4be80c6`). Queue empty. `main` last pushed after
+  issue 11: 13 issues are local only. Push only when the user asks.
+- Last rerun (issue 24): 1401 unit (2 skipped), 165/169 e2e. The 4 failures are the locked-desktop tests (capture
+  AC3/AC4, overlay AC6, modes AC4 Copy, notes AC6 copied draft). No flakes left in that run.
+- Morning for the user: see "For the user" (rerun e2e unlocked; manual steps in `docs/acceptance-v1.md` M1-M6 and
+  `docs/acceptance-m3.md` M-A..M-E plus "Issue 24"; real OpenAI key; real capture; first GitHub Release for updates).
+- Possible next work (ask the user): first release (version, `docs/releasing.md`), code signing, Summarize button in
+  ListeningView, confirm `gpt-transcribe` + VAD and OpenAI small-model ids with a real key.
+- Review routine: read report, check the risky file, `npm run check` and full `npm run test:e2e` in the worktree;
+  merge --no-ff; board; remove worktree and branch.
+- Traps: `start_session` refused on event turns: use `Agent` with `isolation: worktree`. Worktrees may start from an
+  old base: devs fast-forward to local `main`. e2e must not use `--use-fake-ui-for-media-stream`. Save files as UTF-8.
+- Known limits: installer unsigned; `trimmed` note lost after restart; real Squirrel feed redirect, update error
+  texts and HKCU Run value name unverified until a real install; uninstall delete tested by unit only.
 
 ## Active (at most one)
-- 24: background Agent subagent (worktree, Sonnet). Brief `.claude/briefs/24.md` (includes overlay AC5/AC7 flakes).
+(none)
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-(empty after 24)
+(empty: milestone 3 complete)
 
 ## For the user
 - Manual steps M-A to M-E in `docs/acceptance-m3.md` (M-E: real install/uninstall with the keep/delete data choice; not run overnight because a delete run removes real data).
@@ -30,6 +32,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - Try one real OpenAI key with a session (issue 13/14): confirms `gpt-transcribe` + server VAD.
 - Try the 8 shortcuts system-wide, real click-through over another app, and the 64 px bar at 100%/125% scale (issue 23).
 - Code signing needs a certificate from the user (issue 24).
+- Updates: publish a first GitHub Release per `docs/releasing.md`, then do the N -> N+1 update run and the Start-with-Windows check in `docs/acceptance-m3.md` ("Issue 24").
 - Manual steps M1-M6 in `docs/acceptance-v1.md` (real keys, capture apps, shortcut, tray, shutdown).
 - Review the "Model" decisions in DECISIONS.md.
 - Try by hand: press `Ctrl+Space` in and out of the window, the tray icon, and recording `Alt+Space` as the shortcut.
@@ -75,6 +78,8 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 
 - 22 / 1 / approved: architect rerun 1378 unit, 160/165 e2e. Failures: 4 locked-desktop + overlay AC7 (once). Overlay AC5 still fails 1 in 4 alone (restart opens at full height) -> folded into brief 24 item 8. Uninstall guard reviewed: only a folder directly in %APPDATA%, realpath checked, policy file default keep. Crash lines: name, code, version only. Soak 60 min PASS (main +11.5 MB, 0 dropped frames).
 
+- 24 / 1 / approved: architect rerun 1401 unit, 165/169 e2e (only the 4 locked-desktop). Feed guard: GitHub hosts only while autoUpdate on; test feed only exact 127.0.0.1. Login item via Update.exe; remove-then-write order safe because Electron names the Run value by app, not path. Compact start now `showInactive()` (fixes AC5 race). Local N -> N+1 run left to user.
+
 ## Done
 - 2026-12-20 Project setup, detailed architecture, issues. Risky Electron features tested in a throwaway app.
 - 2026-12-20 Issue 01 merged.
@@ -86,7 +91,7 @@ Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026
 - 2026-12-20 Issue 07 merged.
 - 2026-12-21 Issue 08 merged.
 - 2026-12-21 Issue 08b merged. **Milestone 2, chat, is complete.**
-- 2026-12-22 Issues 09-11 (V1) and 12-23 (milestone 3, apart from 24) merged; last is 22 (`37ab422`). `main` pushed after 11 only.
+- 2026-12-22 Issues 09-11 (V1) and 12-23 (milestone 3) merged; last is 24 (`4be80c6`). **Milestone 3, the meeting assistant, is complete.** `main` pushed after 11 only.
 
 ## Notes
 - The app starts a developer chat only right after a message from the user. On turns started by a report, use a

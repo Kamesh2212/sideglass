@@ -50,3 +50,5 @@ Made by Claude while the user was away; the user can overrule any of them. Detai
 - 2026-12-22 - OpenAI realtime transcription behind a provider-neutral adapter - user already has an OpenAI key; adapter allows replacement
 - 2026-12-22 - Vision models instead of a separate OCR engine; in-memory keyword search over decrypted data instead of SQLite FTS - keeps content encrypted at rest
 - 2026-12-22 - Screenshots and uploads held in memory only (5 min, max 4), never on disk or in the database; history stores "[image attached]" - privacy
+- 2026-12-22 - Automatic updates: Squirrel feed on GitHub Releases (`UPDATE_FEED_URL` in `src/main/update-guard.ts`), off by default, never restarts on its own; Start with Windows goes through `Update.exe --processStart` - updates
+- 2026-12-22 - Uninstall keeps data unless the user chose delete in Settings > Data; delete only the folder directly in %APPDATA% - data
