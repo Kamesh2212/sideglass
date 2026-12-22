@@ -38,6 +38,13 @@ import {
 } from './audio';
 import { CaptureStatusSchema, type CaptureStatus } from './capture';
 import {
+  TranscriptionStartRequestSchema,
+  TranscriptionStatusSchema,
+  TranscriptSegmentSchema,
+  type TranscriptSegment,
+  type TranscriptionStatus,
+} from './transcription';
+import {
   CredentialsDeleteRequestSchema,
   CredentialsSetRequestSchema,
   CredentialsStatusSchema,
@@ -126,6 +133,11 @@ export const contract = {
   'audio:start': { request: AudioStartRequestSchema, response: AudioStatusSchema },
   'audio:stop': { request: AudioStopRequestSchema, response: AudioStatusSchema },
   'audio:status': { request: z.undefined(), response: AudioStatusSchema },
+  // Live transcription (issue 13). Starts listening to the running audio sources; each source opens its own stream when
+  // its first frame arrives. Segments and failures arrive as events; a stream that fails stops alone, audio keeps going.
+  'transcription:start': { request: TranscriptionStartRequestSchema, response: TranscriptionStatusSchema },
+  'transcription:stop': { request: z.undefined(), response: TranscriptionStatusSchema },
+  'transcription:status': { request: z.undefined(), response: TranscriptionStatusSchema },
 } as const;
 
 /** Events sent from the main process to the page: event name to payload schema. */
@@ -146,6 +158,9 @@ export const events = {
   // After a conversation was created, renamed or deleted, or all data was cleared. The page reloads its list.
   'conversations:changed': z.undefined(),
   'audio:status': AudioStatusSchema,
+  // Partials (`isFinal` false, `seq` 0) replace each other by `id`; each final arrives once with a rising `seq`.
+  'transcription:segment': TranscriptSegmentSchema,
+  'transcription:status': TranscriptionStatusSchema,
 } as const;
 
 export type Events = typeof events;
@@ -243,5 +258,12 @@ export interface SideglassApi {
     stop(source: AudioSource): Promise<Result<AudioStatus>>;
     status(): Promise<Result<AudioStatus>>;
     onStatus(listener: (status: AudioStatus) => void): () => void;
+  };
+  transcription: {
+    start(sessionId: string): Promise<Result<TranscriptionStatus>>;
+    stop(): Promise<Result<TranscriptionStatus>>;
+    status(): Promise<Result<TranscriptionStatus>>;
+    onSegment(listener: (segment: TranscriptSegment) => void): () => void;
+    onStatus(listener: (status: TranscriptionStatus) => void): () => void;
   };
 }

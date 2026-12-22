@@ -9,6 +9,10 @@ import { createConversationRepository } from '../../src/services/storage/convers
 import { openDatabase } from '../../src/services/storage/database';
 import { createFieldCipher } from '../../src/services/storage/field-cipher';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
+import { FRAME_BYTES, type AudioFrame } from '../../src/shared/audio';
+import { createOpenAIRealtimeProvider } from '../../src/services/transcription/openai-realtime';
+import { createTranscriptionService } from '../../src/services/transcription/transcription-service';
+import { startFakeRealtimeServer } from '../support/fake-realtime-server';
 
 let dir: string;
 beforeEach(() => void (dir = mkdtempSync(path.join(tmpdir(), 'sideglass-log-'))));
@@ -147,5 +151,64 @@ describe('marker strings never reach the log', () => {
     expect(text).toMatch(/warn audio audio_device_lost/);
     expect(text).not.toContain('SG_MARKER');
     expect(text).not.toContain('Headset');
+  });
+
+  it('transcription: transcript text, audio, the key and provider error text never reach the log', async () => {
+    const log = createLogger({ filePath: path.join(logDir(), 'sideglass.log') });
+    const server = await startFakeRealtimeServer();
+    const frameListeners = new Set<(frame: AudioFrame) => void>();
+    const heard: string[] = [];
+    const service = createTranscriptionService({
+      audio: {
+        onFrame: (l) => {
+          frameListeners.add(l);
+          return () => void frameListeners.delete(l);
+        },
+      },
+      // The same wiring as main/index.ts: codes only go to the log.
+      createProvider: () =>
+        createOpenAIRealtimeProvider({
+          getKey: async () => 'sk-SG_MARKER_KEY_9-0000000000000000',
+          url: server.url,
+          allowLocalTest: true,
+          backoffMs: [10, 10, 10],
+        }),
+      now: Date.now,
+      onSegment: (segment) => heard.push(segment.text),
+      onStatus: () => undefined,
+      onFailure: (_source, code) => log.warn('transcription', code),
+    });
+    try {
+      await service.start('SG_MARKER_SESSION_1');
+      const audio = new Uint8Array(FRAME_BYTES).fill(7);
+      for (const l of frameListeners) l({ source: 'microphone', seq: 0, t: 1, data: audio });
+      const until = async (check: () => boolean) => {
+        for (let i = 0; i < 300 && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+      };
+      await until(() => server.connections.length === 1);
+      server.emit({
+        type: 'conversation.item.input_audio_transcription.delta',
+        item_id: 'a',
+        delta: 'SG_MARKER_TEXT_1',
+      });
+      server.emit({
+        type: 'conversation.item.input_audio_transcription.completed',
+        item_id: 'a',
+        transcript: 'SG_MARKER_TEXT_2',
+      });
+      server.emit({ type: 'error', error: { code: 'x', message: 'SG_MARKER_ERROR_1 sk-SG_MARKER_KEY_9' } });
+      await until(() => heard.includes('SG_MARKER_TEXT_2'));
+      expect(heard).toContain('SG_MARKER_TEXT_2'); // The text did reach the consumer ...
+      server.rejectNext(500, 3);
+      server.dropAll(); // ... and a drop that cannot be repaired is logged as a code.
+      await until(() => service.status().microphone.state === 'error');
+    } finally {
+      await service.stop();
+      await server.close();
+    }
+    const text = allLogText();
+    expect(text).toMatch(/warn transcription transcription_disconnected/);
+    expect(text).not.toContain('SG_MARKER');
+    expect(text).not.toContain('sk-');
   });
 });
