@@ -26,7 +26,9 @@ export interface FakeRealtimeOptions {
    * Answers `POST /openai/v1/responses` (a model request) with this text as a streamed reply. Without it, such
    * requests get a 404. Every request body is kept in `modelRequests`.
    */
-  modelReply?: (body: Record<string, unknown>) => string;
+  modelReply?: (body: Record<string, unknown>) => string | string[];
+  /** An HTTP status to answer a model request with instead of the reply (a failing provider). null: reply normally. */
+  modelStatus?: (body: Record<string, unknown>) => number | null;
   /** The ids `GET /openai/v1/models` lists. Without it, that request gets a 404. */
   modelIds?: string[];
 }
@@ -88,17 +90,20 @@ export async function startFakeRealtimeServer(options: FakeRealtimeOptions = {})
           // an empty or broken body is kept as {}
         }
         modelRequests.push(body);
+        const status = options.modelStatus?.(body) ?? null;
+        if (status !== null) {
+          response.writeHead(status, { 'content-type': 'application/json' });
+          response.end(JSON.stringify({ error: { message: 'fake failure', type: 'fake_error' } }));
+          return;
+        }
         const send = (data: Record<string, unknown>) =>
           response.write(`event: ${String(data.type)}\ndata: ${JSON.stringify(data)}\n\n`);
         response.writeHead(200, { 'content-type': 'text/event-stream' });
         send({ type: 'response.created', response: { id: 'resp_fake', status: 'in_progress' } });
-        send({
-          type: 'response.output_text.delta',
-          item_id: 'i',
-          output_index: 0,
-          content_index: 0,
-          delta: options.modelReply!(body),
-        });
+        const reply = options.modelReply!(body);
+        for (const delta of Array.isArray(reply) ? reply : [reply]) {
+          send({ type: 'response.output_text.delta', item_id: 'i', output_index: 0, content_index: 0, delta });
+        }
         send({
           type: 'response.completed',
           response: { id: 'resp_fake', status: 'completed', usage: { input_tokens: 5, output_tokens: 5 } },

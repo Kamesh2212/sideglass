@@ -171,6 +171,9 @@ describe('emitter', () => {
       'sessions:segment',
       'sessions:partial',
       'detection:event',
+      'answers:started',
+      'answers:delta',
+      'answers:finished',
     ]);
   });
 });

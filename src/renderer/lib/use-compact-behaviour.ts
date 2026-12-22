@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isStreaming, useAnswersStore } from '../stores/answers-store';
 import { useChatStore } from '../stores/chat-store';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
@@ -14,7 +15,10 @@ export const COMPACT_IDLE_MS = 10_000;
 export function useCompactBehaviour(): void {
   const compact = useSettingsStore((s) => s.settings?.compactMode ?? false);
   const collapsed = useSettingsStore((s) => s.collapsed);
-  const running = useChatStore((s) => s.runningId !== null);
+  const chatRunning = useChatStore((s) => s.runningId !== null);
+  // A suggested answer that is being written keeps the window full size too.
+  const answering = useAnswersStore((s) => Object.values(s.responses).some((list) => list.some(isStreaming)));
+  const running = chatRunning || answering;
   const [focused, setFocused] = useState(() => document.hasFocus());
 
   useEffect(() => {

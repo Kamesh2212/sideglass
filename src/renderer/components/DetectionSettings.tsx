@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DEFAULT_CONTEXT_SECONDS, MAX_CONTEXT_SECONDS, MIN_CONTEXT_SECONDS } from '../../shared/settings';
 import {
   DEFAULT_MIN_CONFIDENCE,
   DEFAULT_SURFACED_TYPES,
@@ -163,6 +164,51 @@ export function DetectionSettings() {
         </select>
         <p className="text-xs text-neutral-600 dark:text-neutral-400">
           Automatic uses the small, cheap model of the provider you chat with.
+        </p>
+      </div>
+      <h2 id="answers-heading" className="pt-2 text-sm font-semibold">
+        Suggested answers
+      </h2>
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="auto-answer"
+          className={switchClass}
+          checked={(settings?.autoAnswer ?? false) && (settings?.detectionEnabled ?? false)}
+          disabled={!settings || !settings.detectionEnabled}
+          onChange={(e) => void update({ autoAnswer: e.target.checked })}
+        />
+        <span>
+          <span className="block text-sm font-medium">Answer detected questions automatically</span>
+          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
+            {settings?.detectionEnabled
+              ? 'The recent conversation is sent to your chat model, and the suggestion appears on the question card. Off: use the Answer button.'
+              : 'Turn on question detection first. You can still type a question in the Ask box.'}
+          </span>
+        </span>
+      </label>
+      <div>
+        <label htmlFor="context-seconds" className="flex items-center justify-between text-sm font-medium">
+          <span>Conversation sent with a question</span>
+          <output htmlFor="context-seconds" data-testid="context-seconds-value" className="font-mono text-xs">
+            {settings?.contextSeconds ?? DEFAULT_CONTEXT_SECONDS} s
+          </output>
+        </label>
+        <input
+          id="context-seconds"
+          type="range"
+          data-testid="context-seconds"
+          min={MIN_CONTEXT_SECONDS}
+          max={MAX_CONTEXT_SECONDS}
+          step={10}
+          className={`mt-1 w-full accent-blue-700 ${focusRing}`}
+          value={settings?.contextSeconds ?? DEFAULT_CONTEXT_SECONDS}
+          disabled={!settings}
+          onChange={(e) => void update({ contextSeconds: Number(e.target.value) })}
+        />
+        <p className="text-xs text-neutral-600 dark:text-neutral-400">
+          The last {settings?.contextSeconds ?? DEFAULT_CONTEXT_SECONDS} seconds before the question, as text.
         </p>
       </div>
     </section>

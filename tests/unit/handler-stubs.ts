@@ -71,6 +71,10 @@ export const otherHandlerStubs: Pick<
   | 'detection:list'
   | 'detection:dismiss'
   | 'detection:model'
+  | 'answers:start'
+  | 'answers:refine'
+  | 'answers:stop'
+  | 'answers:list'
 > = {
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
@@ -135,6 +139,14 @@ export const otherHandlerStubs: Pick<
     throw new Error('not used in this test');
   },
   'detection:model': () => ({ provider: 'openai', model: 'm', automatic: true }),
+  'answers:start': () => {
+    throw new Error('not used in this test');
+  },
+  'answers:refine': () => {
+    throw new Error('not used in this test');
+  },
+  'answers:stop': () => null,
+  'answers:list': () => [],
   'models:list': ({ provider }) => ({
     provider,
     models: [],

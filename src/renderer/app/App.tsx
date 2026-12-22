@@ -5,6 +5,7 @@ import { ListeningBanner } from '../components/ListeningBanner';
 import { TitleBar } from '../components/TitleBar';
 import { useCompactBehaviour } from '../lib/use-compact-behaviour';
 import { useChatStore } from '../stores/chat-store';
+import { useAnswersStore } from '../stores/answers-store';
 import { useDetectionStore } from '../stores/detection-store';
 import { useConversationsStore } from '../stores/conversations-store';
 import { useSessionHistoryStore } from '../stores/session-history-store';
@@ -35,6 +36,7 @@ export function App() {
   useEffect(() => useSessionsStore.getState().init(), []);
   // Detected questions arrive as events, also while another view is open.
   useEffect(() => useDetectionStore.getState().init(), []);
+  useEffect(() => useAnswersStore.getState().init(), []);
   // Listens from the start, so a reply keeps arriving while Settings is open.
   useEffect(() => useChatStore.getState().init(), []);
 

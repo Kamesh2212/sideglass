@@ -121,4 +121,30 @@ export const MIGRATIONS: readonly Migration[] = [
       db.exec('CREATE INDEX detected_events_session ON detected_events (session_id, seq_start)');
     },
   },
+  {
+    version: 7,
+    name: 'ai_responses',
+    up(db) {
+      db.exec(`CREATE TABLE ai_responses (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+        event_id TEXT REFERENCES detected_events (id) ON DELETE CASCADE,
+        parent_id TEXT REFERENCES ai_responses (id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK (kind IN ('answer', 'shorter', 'longer', 'followup', 'regenerate')),
+        question BLOB,
+        provider TEXT,
+        model TEXT,
+        prompt_version TEXT NOT NULL,
+        content BLOB NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('streaming', 'complete', 'stopped', 'failed')),
+        error_code TEXT,
+        first_token_ms INTEGER,
+        total_ms INTEGER,
+        input_tokens INTEGER,
+        output_tokens INTEGER,
+        created_at INTEGER NOT NULL
+      ) STRICT`);
+      db.exec('CREATE INDEX ai_responses_session ON ai_responses (session_id, created_at)');
+    },
+  },
 ];
