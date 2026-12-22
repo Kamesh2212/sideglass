@@ -285,6 +285,7 @@ void app.whenReady().then(() => {
     events: detection,
     segments: (sessionId) => sessions.segments.list(sessionId),
     providers: aiProviders,
+    mode: () => modeRepo.resolve(settings.get().selectedModeId),
     settings: () => {
       const now = settings.get();
       return {

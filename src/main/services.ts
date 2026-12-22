@@ -120,6 +120,7 @@ export function createServices(options: ServicesOptions): Services {
     providers: aiProviders,
     limitsOf: (provider, model) => catalog.find(provider, model),
     settings,
+    mode: () => modes.resolve(settings.get().selectedModeId),
     emit: options.emit,
     now: Date.now,
     onFailure: (provider, code) => options.onProviderFailure?.('chat', provider, code),

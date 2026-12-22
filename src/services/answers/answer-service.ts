@@ -8,13 +8,14 @@ import type {
 } from '../../shared/answers';
 import { MAX_FOLLOW_UP_LENGTH, MAX_QUESTION_LENGTH } from '../../shared/answers';
 import type { DetectedEvent } from '../../shared/detection';
+import type { Mode } from '../../shared/modes';
 import { AppFailure, type ErrorCode } from '../../shared/errors';
 import type { ProviderId } from '../../shared/providers';
 import type { SessionSegment } from '../../shared/sessions';
 import type { AIProvider } from '../ai/types';
 import { EMIT_INTERVAL_MS, MAX_REPLY_LENGTH, safeEnd, SAVE_INTERVAL_MS, type Timers } from '../chat/chat-service';
 import { createContextManager, type ThreadTurn } from '../context/context-manager';
-import { renderPrompt, type PromptId } from '../prompts/templates';
+import { renderPrompt, type AnswerPromptId } from '../prompts/templates';
 import type { AnswerRepository } from '../storage/answer-repository';
 import type { DetectionRepository } from '../storage/detection-repository';
 
@@ -41,6 +42,8 @@ export interface AnswerServiceDeps {
   segments: (sessionId: string) => readonly SessionSegment[];
   providers: Record<ProviderId, Pick<AIProvider, 'stream'>>;
   settings: () => AnswerSettings;
+  /** The selected mode of now (issue 17); the default mode when the selection is gone. Without it no mode applies. */
+  mode?: () => Mode | null;
   /** A failing or missing window must never stop an answer: errors from this are swallowed. */
   emit: (event: AnswerServiceEvent) => void;
   now: () => number;
@@ -227,6 +230,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       provider: a.provider,
       model: a.model,
       promptVersion: '',
+      modeId: null,
       errorCode: 'storage_failed',
       firstTokenMs: a.firstTokenMs,
       totalMs: null,
@@ -286,7 +290,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
     eventId: string | null;
     parentId: string | null;
     kind: AnswerKind;
-    promptId: PromptId;
+    promptId: AnswerPromptId;
     question: string;
     eventSeqEnd: number | undefined;
     thread: ThreadTurn[];
@@ -297,12 +301,14 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
   function launch(plan: Plan): AnswerResponse {
     const settings = deps.settings();
     const target = targetOf(settings);
+    const mode = deps.mode?.() ?? null;
     const context = contextManager.build({
       sessionId: plan.sessionId,
       question: plan.question,
       ...(plan.eventSeqEnd === undefined ? {} : { eventSeqEnd: plan.eventSeqEnd }),
       followUps: plan.thread,
       preferences: { contextSeconds: settings.contextSeconds },
+      mode,
     });
     const rendered = renderPrompt({
       id: plan.promptId,
@@ -322,6 +328,7 @@ export function createAnswerService(deps: AnswerServiceDeps): AnswerService {
       provider: target.provider,
       model: target.model,
       promptVersion: rendered.ref,
+      modeId: mode?.id ?? null,
     });
     const a: Active = {
       sessionId: plan.sessionId,

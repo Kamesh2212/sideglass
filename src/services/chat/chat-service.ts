@@ -2,12 +2,13 @@ import type { ChatEvent, ChatStarted, ConversationWithMessages } from '../../sha
 import { MAX_CHAT_TEXT_LENGTH } from '../../shared/chat';
 import type { Conversation, Message, StopReason } from '../../shared/conversations';
 import { AppFailure, type ErrorCode } from '../../shared/errors';
+import type { Mode } from '../../shared/modes';
 import type { ProviderId } from '../../shared/providers';
 import type { Settings } from '../../shared/settings';
 import type { AIProvider } from '../ai/types';
 import type { ConversationRepository } from '../storage/conversation-repository';
 import { buildContext } from './context-builder';
-import { SYSTEM_PROMPT } from './system-prompt';
+import { renderChatSystem } from '../prompts/templates';
 
 /** Events to the page are batched to at most one per this many milliseconds. */
 export const EMIT_INTERVAL_MS = 33;
@@ -36,6 +37,8 @@ export interface ChatServiceOptions {
     get(): Pick<Settings, 'chatTarget'>;
     update(patch: { chatTarget: Settings['chatTarget'] }): unknown;
   };
+  /** The mode of now (issue 17), which shapes the system text of every request. Without it the base text is used. */
+  mode?: () => Mode | null;
   /** A failing or missing window must never stop a reply: errors from this are swallowed. */
   emit: (name: 'chat:event', payload: ChatEvent) => void;
   now: () => number;
@@ -324,7 +327,10 @@ export function createChatService(options: ChatServiceOptions): ChatService {
       contextWindow: limits?.contextWindow ?? null,
       maxOutputTokens: limits?.maxOutputTokens ?? null,
     });
-    return { context, request: { model, system: SYSTEM_PROMPT, messages: context.messages } };
+    return {
+      context,
+      request: { model, system: renderChatSystem(options.mode?.() ?? null), messages: context.messages },
+    };
   }
 
   function rememberTarget(provider: ProviderId, model: string): void {

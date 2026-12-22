@@ -11,7 +11,8 @@ import {
   type ChatService,
   type Timers,
 } from '../../src/services/chat/chat-service';
-import { SYSTEM_PROMPT } from '../../src/services/chat/system-prompt';
+import type { Mode } from '../../src/shared/modes';
+import { CHAT_SYSTEM_TEXT, renderChatSystem } from '../../src/services/prompts/templates';
 import { providerFailure } from '../../src/services/ai/errors';
 import type { AIProvider, AIRequest, AIStopReason, AIStreamEvent } from '../../src/services/ai/types';
 import {
@@ -125,6 +126,7 @@ let settingsStore: Settings;
 let emitHook: (event: ChatEvent) => void;
 let limits: { contextWindow: number | null; maxOutputTokens: number | null } | null;
 let ids: number;
+let chatMode: Mode | null;
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'sideglass-chat-'));
@@ -139,6 +141,7 @@ beforeEach(() => {
   anthropic = createFakeProvider('anthropic');
   settingsStore = { ...DEFAULT_SETTINGS };
   limits = { contextWindow: 200_000, maxOutputTokens: 32_000 };
+  chatMode = null;
   service = build();
 });
 afterEach(() => {
@@ -155,6 +158,7 @@ function build(): ChatService {
     repository: repo,
     providers: { openai: openai.provider, anthropic: anthropic.provider },
     limitsOf: () => limits,
+    mode: () => chatMode,
     settings: {
       get: () => settingsStore,
       update: (patch) => void (settingsStore = { ...settingsStore, ...patch }),
@@ -208,7 +212,7 @@ describe('send', () => {
     expect(anthropic.calls).toHaveLength(1);
     expect(anthropic.calls[0]!.request).toMatchObject({
       model: 'm1',
-      system: SYSTEM_PROMPT,
+      system: CHAT_SYSTEM_TEXT,
       messages: [{ role: 'user', text: 'Hello there\nsecond line' }],
     });
     anthropic.calls[0]!.text('Hi');
@@ -1007,5 +1011,40 @@ describe('what is stored', () => {
     expect(raw.includes(Buffer.from(MARKER))).toBe(false);
     const rows = stored(r.conversation.id).map((m: Message) => m.text);
     expect(rows).toEqual([MARKER, `reply ${MARKER}`]);
+  });
+});
+
+describe('mode (issue 17)', () => {
+  const coding: Mode = {
+    id: 'coding',
+    name: 'Coding',
+    description: '',
+    instructions: 'CHAT-MODE-MARKER-3310',
+    detail: 'balanced',
+    tone: 'technical',
+    layout: 'coding',
+    language: 'Rust',
+    hintOnly: false,
+    isBuiltin: true,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  it('adds the selected mode to the system text of the next message and of a retry', async () => {
+    chatMode = coding;
+    const a = send('How do I reverse a list?');
+    await started();
+    const system = anthropic.calls[0]!.request.system;
+    expect(system).toBe(renderChatSystem(coding));
+    expect(system).toContain('CHAT-MODE-MARKER-3310');
+    expect(system).toContain('### Complexity');
+    expect(system).toContain('Never claim that you ran, tested or compiled code');
+    anthropic.calls[0]!.text('x');
+    anthropic.calls[0]!.done('end');
+    await started();
+    chatMode = null;
+    send('And now?', a.conversation.id);
+    await started();
+    expect(anthropic.calls[1]!.request.system).toBe(CHAT_SYSTEM_TEXT);
   });
 });
