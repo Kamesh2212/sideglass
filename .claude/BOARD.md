@@ -13,11 +13,10 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-(none)
+- 14: session local_7727fd08-2bfe-47b5-b8e3-18ae5bff338b (dev-14), Sonnet high (state machine, migration, broad UI). Brief `.claude/briefs/14.md`.
 
 ## Queue (top = next)
 Milestone 3: meeting assistant (user's SRS + technical architecture, pasted 2026-12-22). User: "create issues for these and start working on it ... keep working on issues one by one while i go to sleep."
-14 Sessions, transcript storage and listening UI
 15 Question detection
 16 Context manager, prompt engine and live answers
 17 Modes and structured technical answers
