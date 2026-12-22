@@ -27,8 +27,13 @@ const config: ForgeConfig = {
       build: [
         { entry: 'src/main/index.ts', config: 'vite.main.config.mts', target: 'main' },
         { entry: 'src/preload/index.ts', config: 'vite.preload.config.mts', target: 'preload' },
+        { entry: 'src/capture/preload.ts', config: 'vite.capture-preload.config.mts', target: 'preload' },
       ],
-      renderer: [{ name: 'main_window', config: 'vite.renderer.config.mts' }],
+      renderer: [
+        { name: 'main_window', config: 'vite.renderer.config.mts' },
+        // The hidden audio capture window (no React, no Tailwind).
+        { name: 'capture_window', config: 'vite.capture.config.mts' },
+      ],
     }),
     // Keep in step with scripts/check-fuses.mjs, which fails the build if any of these is changed.
     new FusesPlugin({
