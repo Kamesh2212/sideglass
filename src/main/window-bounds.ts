@@ -58,6 +58,54 @@ export function restoreBounds(saved: Rect | null, displays: readonly DisplayLike
   return { x: saved.x, y: saved.y, ...size };
 }
 
+/** How far a move shortcut moves the window, in pixels. */
+export const MOVE_STEP = 40;
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+/** The display whose work area the rectangle overlaps most; the primary one when it overlaps none. */
+function homeDisplay(rect: Rect, displays: readonly DisplayLike[], primary: DisplayLike): DisplayLike {
+  let best = primary;
+  let bestArea = 0;
+  for (const display of [primary, ...displays]) {
+    const o = overlap(rect, display.workArea);
+    const area = o.width * o.height;
+    if (area > bestArea) {
+      best = display;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
+/** Moves the rectangle the least needed to lie inside `area`. A rectangle larger than the area is pinned to its top left. */
+function fitInside(rect: Rect, area: Rect): Rect {
+  const x = Math.max(area.x, Math.min(rect.x, area.x + area.width - rect.width));
+  const y = Math.max(area.y, Math.min(rect.y, area.y + area.height - rect.height));
+  return { ...rect, x, y };
+}
+
+/** Keeps the whole rectangle inside the work area of the display it is mostly on. */
+export function clampToWorkArea(rect: Rect, displays: readonly DisplayLike[], primary: DisplayLike): Rect {
+  return fitInside(rect, homeDisplay(rect, displays, primary).workArea);
+}
+
+/** One step in a direction, never leaving the work area of the display the window is on. The size does not change. */
+export function moveBounds(
+  rect: Rect,
+  direction: Direction,
+  displays: readonly DisplayLike[],
+  primary: DisplayLike,
+  step: number = MOVE_STEP,
+): Rect {
+  const area = homeDisplay(rect, displays, primary).workArea;
+  const moved = {
+    ...rect,
+    x: rect.x + (direction === 'left' ? -step : direction === 'right' ? step : 0),
+    y: rect.y + (direction === 'up' ? -step : direction === 'down' ? step : 0),
+  };
+  return fitInside(moved, area);
+}
+
 export interface ToggleState {
   visible: boolean;
   minimised: boolean;

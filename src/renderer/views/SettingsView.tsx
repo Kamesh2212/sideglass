@@ -3,6 +3,7 @@ import { HistoryNotice } from '../components/HistoryNotice';
 import { DataSettings } from '../components/DataSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
+import { SHORTCUT_NAMES } from '../../shared/shortcut';
 import { MAX_OPACITY, MIN_OPACITY } from '../../shared/settings';
 import { useSettingsStore } from '../stores/settings-store';
 import { useViewStore } from '../stores/view-store';
@@ -106,7 +107,14 @@ export function SettingsView() {
         </span>
       </label>
 
-      <ShortcutControl />
+      <section aria-labelledby="shortcuts-heading" className="space-y-3">
+        <h2 id="shortcuts-heading" className="text-sm font-semibold">
+          Keyboard shortcuts
+        </h2>
+        {SHORTCUT_NAMES.map((name) => (
+          <ShortcutControl key={name} name={name} />
+        ))}
+      </section>
 
       <HistoryNotice />
 

@@ -2,7 +2,15 @@ import { BrowserWindow, nativeTheme, screen } from 'electron';
 import type { Emit } from './ipc/emit';
 import { clampOpacity } from '../shared/settings';
 import type { SettingsService } from './settings-service';
-import { MIN_SIZE, restoreBounds, toggleAction, windowBackground, type Rect } from './window-bounds';
+import {
+  MIN_SIZE,
+  moveBounds,
+  restoreBounds,
+  toggleAction,
+  windowBackground,
+  type Direction,
+  type Rect,
+} from './window-bounds';
 
 const SAVE_DELAY_MS = 500;
 
@@ -27,6 +35,8 @@ export interface WindowManager {
   hide(): void;
   toggle(): void;
   minimise(): void;
+  /** Moves the window one step (40 px), staying inside the work area. Does nothing while it is hidden. */
+  move(direction: Direction): void;
   /** Call on `before-quit` and on the window's `query-session-end`: closing then really closes. */
   markQuitting(): void;
   /** Saves the bounds now. */
@@ -181,6 +191,12 @@ export function createWindowManager(options: WindowManagerOptions): WindowManage
     },
     minimise() {
       if (win && !win.isDestroyed()) win.minimize();
+    },
+    move(direction) {
+      if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) return;
+      const current = win.getBounds();
+      const next = moveBounds(current, direction, screen.getAllDisplays(), screen.getPrimaryDisplay());
+      if (next.x !== current.x || next.y !== current.y) win.setPosition(next.x, next.y);
     },
     markQuitting() {
       quitting = true;

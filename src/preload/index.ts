@@ -35,10 +35,11 @@ const api: SideglassApi = {
     minimise: () => invoke('window:minimise', undefined),
     onShown: (listener) => subscribe('window:shown', () => listener()),
     onOpenSettings: (listener) => subscribe('window:open-settings', () => listener()),
+    onScroll: (listener) => subscribe('window:scroll', listener),
   },
   shortcut: {
     getStatus: () => invoke('shortcut:get-status', undefined),
-    change: (accelerator) => invoke('shortcut:change', { accelerator }),
+    change: (name, accelerator) => invoke('shortcut:change', { name, accelerator }),
     setRecording: (active) => invoke('shortcut:set-recording', { active }),
     onStatus: (listener) => subscribe('shortcut:status', listener),
   },

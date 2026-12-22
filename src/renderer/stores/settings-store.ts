@@ -1,16 +1,17 @@
 import { create } from 'zustand';
 import type { CaptureStatus } from '../../shared/capture';
-import type { AppInfo, ShortcutStatus } from '../../shared/ipc';
+import type { AppInfo, ShortcutStatuses } from '../../shared/ipc';
+import type { ShortcutName } from '../../shared/shortcut';
 import type { Settings } from '../../shared/settings';
 
 interface SettingsState {
   settings: Settings | null;
   info: AppInfo | null;
-  shortcut: ShortcutStatus | null;
+  shortcuts: ShortcutStatuses | null;
   /** Failure to load or save a setting. */
   error: string | null;
-  /** The reason the last shortcut change was refused. Shown next to the shortcut control. */
-  shortcutError: string | null;
+  /** The reason the last shortcut change was refused, and which shortcut it was for. Shown next to that control. */
+  shortcutError: { name: ShortcutName; message: string } | null;
   ready: boolean;
   capture: CaptureStatus | null;
   /** The reason the last capture change or test failed. Shown in the Screen capture section. */
@@ -22,8 +23,8 @@ interface SettingsState {
   setStartWithWindows(on: boolean): Promise<void>;
   setOpacity(percent: number): Promise<void>;
   setCompactMode(on: boolean): Promise<void>;
-  changeShortcut(accelerator: string): Promise<boolean>;
-  setShortcutError(message: string | null): void;
+  changeShortcut(name: ShortcutName, accelerator: string): Promise<boolean>;
+  setShortcutError(error: { name: ShortcutName; message: string } | null): void;
   /** Reads the state back from the window again. */
   refreshCapture(): Promise<void>;
   setCaptureProtection(on: boolean): Promise<void>;
@@ -33,7 +34,7 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>((set) => ({
   settings: null,
   info: null,
-  shortcut: null,
+  shortcuts: null,
   error: null,
   shortcutError: null,
   ready: false,
@@ -45,21 +46,21 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     const api = window.sideglass;
     const stops = [
       api.settings.onChanged((settings) => set({ settings })),
-      api.shortcut.onStatus((shortcut) => set({ shortcut })),
+      api.shortcut.onStatus((shortcuts) => set({ shortcuts })),
       api.capture.onStatus((capture) => set({ capture })),
       api.window.onShown(() => void useSettingsStore.getState().refreshCapture()),
     ];
     void useSettingsStore.getState().refreshCapture();
     let active = true;
     void Promise.all([api.settings.get(), api.app.info(), api.shortcut.getStatus()]).then(
-      ([settings, info, shortcut]) => {
+      ([settings, info, shortcuts]) => {
         if (!active) return;
-        if (!settings.ok || !info.ok || !shortcut.ok) {
-          const failed = [settings, info, shortcut].find((r) => !r.ok);
+        if (!settings.ok || !info.ok || !shortcuts.ok) {
+          const failed = [settings, info, shortcuts].find((r) => !r.ok);
           set({ error: failed && !failed.ok ? failed.error.message : 'Something went wrong.', ready: true });
           return;
         }
-        set({ settings: settings.value, info: info.value, shortcut: shortcut.value, ready: true });
+        set({ settings: settings.value, info: info.value, shortcuts: shortcuts.value, ready: true });
       },
     );
     return () => {
@@ -92,13 +93,13 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     else set({ error: result.error.message });
   },
 
-  async changeShortcut(accelerator) {
-    const result = await window.sideglass.shortcut.change(accelerator);
+  async changeShortcut(name, accelerator) {
+    const result = await window.sideglass.shortcut.change(name, accelerator);
     if (result.ok) {
-      set({ shortcut: result.value, shortcutError: null });
+      set({ shortcuts: result.value, shortcutError: null });
       return true;
     }
-    set({ shortcutError: result.error.message });
+    set({ shortcutError: { name, message: result.error.message } });
     return false;
   },
 

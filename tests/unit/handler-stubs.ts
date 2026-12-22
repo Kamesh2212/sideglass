@@ -1,6 +1,11 @@
 import type { Handlers } from '../../src/shared/ipc';
+import { SHORTCUT_NAMES, type ShortcutName } from '../../src/shared/shortcut';
 
 const captureStatus = { requested: false, active: false, support: 'excluded', lastSelfTest: null } as const;
+
+const shortcutStatuses = Object.fromEntries(
+  SHORTCUT_NAMES.map((name) => [name, { accelerator: 'Control+Space', registered: true }]),
+) as Record<ShortcutName, { accelerator: string; registered: boolean }>;
 
 const idleSource = { state: 'idle', error: null, droppedFrames: 0, framesReceived: 0 } as const;
 const audioStatus = { microphone: idleSource, system: idleSource } as const;
@@ -47,8 +52,8 @@ export const otherHandlerStubs: Pick<
   'app:openExternal': () => undefined,
   'window:hide': () => undefined,
   'window:minimise': () => undefined,
-  'shortcut:get-status': () => ({ accelerator: 'Control+Space', registered: true }),
-  'shortcut:change': () => ({ accelerator: 'Control+Space', registered: true }),
+  'shortcut:get-status': () => shortcutStatuses,
+  'shortcut:change': () => shortcutStatuses,
   'shortcut:set-recording': () => undefined,
   'capture:get-status': () => captureStatus,
   'capture:set-enabled': () => captureStatus,

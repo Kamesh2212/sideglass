@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Message } from '../../../shared/conversations';
 import type { ActionKind } from './error-notice';
 import { MessageItem } from './MessageItem';
@@ -9,6 +9,11 @@ export const FOLLOW_THRESHOLD_PX = 40;
 
 export function isNearBottom(el: { scrollHeight: number; scrollTop: number; clientHeight: number }): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_THRESHOLD_PX;
+}
+
+/** How far a scroll shortcut moves: most of a page, so a line of context stays in view. */
+export function scrollStep(clientHeight: number): number {
+  return Math.max(40, Math.round(clientHeight * 0.8));
 }
 
 export function MessageList({
@@ -44,6 +49,18 @@ export function MessageList({
   useLayoutEffect(() => {
     if (following.current) scrollToEnd();
   }, [messages, scrollToEnd]);
+
+  // The scroll shortcuts are global, so they arrive from the main process.
+  useEffect(
+    () =>
+      window.sideglass.window.onScroll(({ direction }) => {
+        const el = scroller.current;
+        if (!el) return;
+        const step = scrollStep(el.clientHeight);
+        el.scrollTop += direction === 'up' ? -step : step;
+      }),
+    [],
+  );
 
   const onScroll = () => {
     const el = scroller.current;

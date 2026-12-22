@@ -12,7 +12,7 @@ import { useViewStore } from '../stores/view-store';
 
 /** The chat screen. The store is started by `App`, so a reply keeps arriving while Settings is open. */
 export function HomeView() {
-  const shortcut = useSettingsStore((s) => s.shortcut);
+  const shortcut = useSettingsStore((s) => s.shortcuts?.toggleWindow ?? null);
   const conversation = useChatStore((s) => s.conversation);
   const messages = useChatStore((s) => s.messages);
   const trimmed = useChatStore((s) => s.trimmed);

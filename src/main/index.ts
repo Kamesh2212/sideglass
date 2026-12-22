@@ -55,6 +55,7 @@ import { createAudioCaptureService } from '../services/audio/audio-capture-servi
 import type { ChatService } from '../services/chat/chat-service';
 import { DatabaseError, openDatabase } from '../services/storage/database';
 import { DEFAULT_SETTINGS } from '../shared/settings';
+import { SHORTCUT_NAMES, SHORTCUT_SETTING } from '../shared/shortcut';
 import { PROVIDER_IDS } from '../shared/providers';
 import { createSettingsRepository } from '../services/storage/settings-repository';
 
@@ -169,9 +170,21 @@ void app.whenReady().then(() => {
   const shortcuts = createShortcutManager({
     globalShortcut,
     settings,
-    onToggle: () => windows?.toggle(),
+    actions: {
+      toggleWindow: () => windows?.toggle(),
+      // Click-through is added in the next step.
+      toggleClickThrough: () => undefined,
+      moveUp: () => windows?.move('up'),
+      moveDown: () => windows?.move('down'),
+      moveLeft: () => windows?.move('left'),
+      moveRight: () => windows?.move('right'),
+      scrollUp: () => emit('window:scroll', { direction: 'up' }),
+      scrollDown: () => emit('window:scroll', { direction: 'down' }),
+    },
     onStatus: (status) => {
-      if (!status.registered) log.warn('shortcut', 'register_failed');
+      for (const [name, one] of Object.entries(status)) {
+        if (!one.registered) log.warn('shortcut', 'register_failed', { name });
+      }
       emit('shortcut:status', status);
     },
   });
@@ -298,10 +311,12 @@ void app.whenReady().then(() => {
           resetSettings: () => {
             settings.update({ ...DEFAULT_SETTINGS });
             manager.resetPosition();
-            try {
-              shortcuts.change(DEFAULT_SETTINGS.shortcut);
-            } catch {
-              // Taken by another program: the status line says so.
+            for (const name of SHORTCUT_NAMES) {
+              try {
+                shortcuts.change(name, DEFAULT_SETTINGS[SHORTCUT_SETTING[name]]);
+              } catch {
+                // Taken by another program: the status line says so.
+              }
             }
             try {
               capture.setEnabled(false);
