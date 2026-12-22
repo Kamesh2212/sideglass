@@ -4,11 +4,21 @@ export function isSquirrelUninstall(argv: readonly string[]): boolean {
 }
 
 /** On uninstall the login item goes too (it lives in the registry, outside the install folder). */
-export function onSquirrelEvent(argv: readonly string[], removeLoginItem: () => void): void {
+export function onSquirrelEvent(
+  argv: readonly string[],
+  removeLoginItem: () => void,
+  /** Issue 22: deletes the data folder when the user chose that. */
+  afterUninstall?: () => void,
+): void {
   if (!isSquirrelUninstall(argv)) return;
   try {
     removeLoginItem();
   } catch {
     // Uninstalling must never fail because of this.
+  }
+  try {
+    afterUninstall?.();
+  } catch {
+    // Same.
   }
 }

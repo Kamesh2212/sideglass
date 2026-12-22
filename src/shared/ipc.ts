@@ -27,6 +27,7 @@ import {
   type Message,
 } from './conversations';
 import { DiagnosticsCopyResultSchema, DiagnosticsReportSchema, type DiagnosticsReport } from './diagnostics';
+import { UninstallPolicySchema, UninstallSetRequestSchema, type UninstallPolicy } from './uninstall';
 import { ResolvedThemeSchema, type ResolvedTheme } from './theme';
 import { SearchRequestSchema, SearchResultSchema, type SearchRequest, type SearchResult } from './search';
 import { DetectedEventSchema, type DetectedEvent } from './detection';
@@ -252,6 +253,9 @@ export const contract = {
   'diagnostics:get': { request: z.undefined(), response: DiagnosticsReportSchema },
   // Copies the same report as plain text; the text is returned too, so the page can show that it worked.
   'diagnostics:copy': { request: z.undefined(), response: DiagnosticsCopyResultSchema },
+  // Issue 22: what the uninstaller does with the data folder. Kept in a marker file, not in the database.
+  'uninstall:get': { request: z.undefined(), response: UninstallPolicySchema },
+  'uninstall:set': { request: UninstallSetRequestSchema, response: UninstallPolicySchema },
   'theme:get': { request: z.undefined(), response: ResolvedThemeSchema },
   'search:query': { request: SearchRequestSchema, response: z.array(SearchResultSchema) },
   'knowledge:add': { request: z.undefined(), response: KnowledgeAddResultSchema },
@@ -492,6 +496,10 @@ export interface SideglassApi {
   diagnostics: {
     get(): Promise<Result<DiagnosticsReport>>;
     copy(): Promise<Result<{ text: string }>>;
+  };
+  uninstall: {
+    get(): Promise<Result<UninstallPolicy>>;
+    set(policy: UninstallPolicy): Promise<Result<UninstallPolicy>>;
   };
   theme: {
     get(): Promise<Result<ResolvedTheme>>;

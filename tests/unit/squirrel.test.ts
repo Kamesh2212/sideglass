@@ -21,4 +21,33 @@ describe('squirrel events', () => {
       }),
     ).not.toThrow();
   });
+
+  it('runs the data step on uninstall only, after the login item, and survives its failure (issue 22)', () => {
+    const order: string[] = [];
+    for (const flag of ['--squirrel-install', '--squirrel-updated', '--hidden']) {
+      onSquirrelEvent(
+        argv(flag),
+        () => order.push('login'),
+        () => order.push('data'),
+      );
+    }
+    expect(order).toEqual([]);
+    onSquirrelEvent(
+      argv('--squirrel-uninstall'),
+      () => order.push('login'),
+      () => order.push('data'),
+    );
+    expect(order).toEqual(['login', 'data']);
+    expect(() =>
+      onSquirrelEvent(
+        argv('--squirrel-uninstall'),
+        () => {
+          throw new Error('a');
+        },
+        () => {
+          throw new Error('b');
+        },
+      ),
+    ).not.toThrow();
+  });
 });

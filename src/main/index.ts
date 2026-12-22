@@ -75,6 +75,7 @@ import { createServices } from './services';
 import { createShortcutManager } from './shortcut-manager';
 import { APP_ICON, assetPath, TRAY_ICON } from './assets';
 import { onSquirrelEvent } from './squirrel';
+import { deleteUserDataIfChosen, readUninstallPolicy, writeUninstallPolicy } from './uninstall-policy';
 import { HIDDEN_ARG, startLoginItem } from './login-item';
 import { installTestHooks, type TestHooks } from './test-hooks';
 import { buildTrayMenuTemplate, createTray, type TrayHandle } from './tray';
@@ -101,8 +102,12 @@ import { createSettingsRepository } from '../services/storage/settings-repositor
 // A Squirrel install/update/uninstall run: shortcuts are made or removed by the module above, which quits the app.
 // Nothing below may touch the window, the database or shortcuts in that case.
 if (squirrelHandled) {
-  onSquirrelEvent(process.argv, () =>
-    app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+  onSquirrelEvent(
+    process.argv,
+    () => app.setLoginItemSettings({ openAtLogin: false, path: process.execPath, args: ['--hidden'] }),
+    // Squirrel cannot ask, so the choice was stored earlier (Settings > Data). The guard never lets this touch
+    // anything but the data folder directly inside %APPDATA%.
+    () => deleteUserDataIfChosen(app.getPath('userData'), { appData: process.env.APPDATA ?? app.getPath('appData') }),
   );
 }
 
@@ -644,6 +649,15 @@ void app.whenReady().then(() => {
           }),
         writeClipboard: (text) => clipboard.writeText(text),
       }),
+      'uninstall:get': () => readUninstallPolicy(app.getPath('userData')),
+      'uninstall:set': ({ policy }) => {
+        try {
+          writeUninstallPolicy(app.getPath('userData'), policy);
+        } catch {
+          throw new AppFailure('storage_failed', 'The choice could not be saved.', true);
+        }
+        return policy;
+      },
       ...createThemeHandlers(themeService),
       ...createSearchHandlers({ index: search, ensureReady: () => void history.cipher() }),
       ...createKnowledgeHandlers({
