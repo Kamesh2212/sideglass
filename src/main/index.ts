@@ -184,7 +184,10 @@ void app.whenReady().then(() => {
           ...history,
           clear: () => {
             chat.abandonAll();
-            return history.clear();
+            return history.clear().then((state) => {
+              emit('conversations:changed', undefined);
+              return state;
+            });
           },
         },
         (state) => emit('history:changed', state),

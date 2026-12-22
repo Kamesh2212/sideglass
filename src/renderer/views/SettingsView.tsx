@@ -1,5 +1,6 @@
 import { ApiKeySettings } from '../components/ApiKeySettings';
 import { HistoryNotice } from '../components/HistoryNotice';
+import { DataSettings } from '../components/DataSettings';
 import { CaptureSettings } from '../components/CaptureSettings';
 import { ShortcutControl } from '../components/ShortcutControl';
 import { useSettingsStore } from '../stores/settings-store';
@@ -48,6 +49,8 @@ export function SettingsView() {
       <ApiKeySettings />
 
       <CaptureSettings />
+
+      <DataSettings />
 
       {info && (
         <dl data-testid="app-info" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
