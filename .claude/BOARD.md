@@ -3,7 +3,7 @@ Owned by the architect. Update after every change of state.
 
 ## Resume here
 Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role files win where they differ.
-- Last merged: issue 09 (conversations, export, clear data). 723 unit (2 skipped) and 67 e2e pass. Nothing active.
+- Last merged: issue 09 (conversations, export, clear data). 723 unit (2 skipped) and 67 e2e pass. 10 active (dev-10).
 - Next: write brief 10 (diagnostics, hardening, V1 acceptance; `.claude/issues/10.md`). Check in 10: clear-all leaves window position (bounds null, window not moved); model_cache clear only unit-tested.
 - Carry into 09 or 10: `trimmed` note is lost after restart (only known from send/retry); no e2e for "Jump to latest" or the trimmed note; e2e stubs `shell.openExternal` by assigning
   on Electron's `shell` in main (fragile). Anthropic SDK retries 429 twice: tests must script three.
@@ -14,10 +14,9 @@ Updated 2026-12-21. Architect: follow the `lean-architect` skill; project role f
   the shell: use `git -C` or a subshell.
 
 ## Active (at most one)
-(none)
+- 10: session local_053128cc-edc2-4491-bcba-d916cd14496b (dev-10), branch issue-10, Sonnet high (Hard tier: fuses and log privacy). Brief `.claude/briefs/10.md`.
 
 ## Queue (top = next)
-10 Diagnostics, hardening, V1 acceptance run
 11 Installer, icon, start with Windows
 
 ## For the user
