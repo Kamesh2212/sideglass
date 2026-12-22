@@ -79,6 +79,7 @@ test('AC2: no Node in the page and no ipcRenderer exposed', async () => {
       'detection',
       'notes',
       'diagnostics',
+      'uninstall',
       'theme',
       'search',
       'knowledge',

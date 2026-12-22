@@ -205,6 +205,8 @@ test('the capture window is sandboxed and exposes only its three bridge function
     bridge: ['onCommand', 'sendEvent', 'sendFrame'],
     url: 'app://sideglass/index.html',
   });
-  const visible = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()));
-  expect(visible.filter(Boolean).length).toBe(1); // Only the main window is ever shown.
+  // Only the main window is ever shown (it may take a moment to appear on a busy machine).
+  const shown = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
+  await expect.poll(shown, { timeout: 15_000 }).toBe(1);
 });

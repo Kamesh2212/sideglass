@@ -26,7 +26,7 @@ test('AC3: keep is the default; choosing delete writes the marker, survives a re
   );
   await expect(page.getByTestId('uninstall-keep')).toBeChecked();
   await expect(page.getByTestId('uninstall-delete')).not.toBeChecked();
-  await page.getByTestId('uninstall-delete').check();
+  await page.getByTestId('uninstall-delete').click();
   await expect(page.getByTestId('uninstall-delete')).toBeChecked();
   expect(JSON.parse(await readFile(marker(), 'utf8'))).toEqual({ version: 1, onUninstall: 'delete' });
 
@@ -35,7 +35,7 @@ test('AC3: keep is the default; choosing delete writes the marker, survives a re
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.webContents.send('window:open-settings'));
   await expect(page.getByTestId('uninstall-delete')).toBeChecked();
 
-  await page.getByTestId('uninstall-keep').check();
+  await page.getByTestId('uninstall-keep').click();
   await expect(page.getByTestId('uninstall-keep')).toBeChecked();
   expect(JSON.parse(await readFile(marker(), 'utf8')).onUninstall).toBe('keep');
 });
